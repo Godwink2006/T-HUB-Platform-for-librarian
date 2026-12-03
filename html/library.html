@@ -521,11 +521,12 @@
                   <th>Due Date</th>
                   <th>Return Date</th>
                   <th>Status</th>
+                  <th>Action</th>
                 </tr>
               </thead>
               <tbody id="viewBorrowHistoryBody">
                 <tr>
-                  <td colspan="5" style="text-align: center; color: #666">
+                  <td colspan="6" style="text-align: center; color: #666">
                     Loading history...
                   </td>
                 </tr>
@@ -534,6 +535,10 @@
           </section>
 
           <div class="view-modal-footer">
+            <button type="button" id="printBookDetailsBtn" class="print-records-btn">
+              <i class="fa-solid fa-print" aria-hidden="true"></i> Print Records
+            </button>
+
             <button type="button" id="borrowFromViewBtn" class="edit-btn">
               Borrow Book
             </button>

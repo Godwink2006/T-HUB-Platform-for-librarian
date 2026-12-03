@@ -109,13 +109,25 @@
       <div class="student-modal-card">
         <div class="student-modal-header">
           <h3 id="studentHistoryModalTitle">Book Details &amp; Circulation</h3>
-          <button
-            class="student-modal-close-btn"
-            onclick="closeStudentHistoryModal()"
-            aria-label="Close modal"
-          >
-            <i class="fa-solid fa-xmark"></i>
-          </button>
+          <div class="student-modal-header-actions">
+            <button
+              type="button"
+              id="printStudentBookHistoryBtn"
+              class="student-modal-print-btn"
+              onclick="printBookHistoryModal()"
+              aria-label="Print book details and circulation records"
+            >
+              <i class="fa-solid fa-print" aria-hidden="true"></i>
+              <span>Print Records</span>
+            </button>
+            <button
+              class="student-modal-close-btn"
+              onclick="closeStudentHistoryModal()"
+              aria-label="Close modal"
+            >
+              <i class="fa-solid fa-xmark"></i>
+            </button>
+          </div>
         </div>
 
         <div id="studentHistoryContent" class="student-modal-body">

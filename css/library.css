@@ -1743,3 +1743,153 @@ body.app-dark :is(.book-modal-content, .edit-book-modal-content) .avatar-preview
 body.app-dark :is(.book-modal-content, .edit-book-modal-content) .file-name-text {
   color: #a1a1aa !important;
 }
+
+.print-records-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 10px 16px;
+  font-size: 14px;
+  font-weight: 600;
+  background: #ffffff;
+  color: #0f172a;
+  border: 1px solid #cbd5e1;
+  border-radius: 0 !important;
+  cursor: pointer;
+  transition: background-color 0.18s ease, border-color 0.18s ease;
+}
+
+.print-records-btn:hover {
+  background: #f1f5f9;
+  border-color: #94a3b8;
+}
+
+body.app-dark .print-records-btn {
+  background: #18181b !important;
+  color: #f4f4f5 !important;
+  border: 1px solid #3f3f46 !important;
+}
+
+body.app-dark .print-records-btn:hover {
+  background: #27272a !important;
+  border-color: #52525b !important;
+}
+
+@media print {
+  body.printing-book-details *,
+  body.printing-book-details *::before,
+  body.printing-book-details *::after {
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+  }
+
+  body.printing-book-details {
+    background: #ffffff !important;
+    color: #0f172a !important;
+  }
+
+  body.printing-book-details > :not(#viewBookModal) {
+    display: none !important;
+  }
+
+  body.printing-book-details #viewBookModal {
+    position: static !important;
+    inset: auto !important;
+    display: block !important;
+    width: 100% !important;
+    height: auto !important;
+    background: #ffffff !important;
+    padding: 0 !important;
+    overflow: visible !important;
+  }
+
+  body.printing-book-details .view-book-modal-content {
+    width: 100% !important;
+    max-width: 100% !important;
+    max-height: none !important;
+    height: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
+    border: none !important;
+    overflow: visible !important;
+  }
+
+  body.printing-book-details .view-book-modal-header {
+    background: #ffffff !important;
+    border-bottom: 2px solid #0f172a !important;
+    padding: 0 0 10px 0 !important;
+    margin-bottom: 14px !important;
+  }
+
+  body.printing-book-details .view-book-modal-header h2 {
+    color: #0f172a !important;
+    font-size: 20px !important;
+  }
+
+  body.printing-book-details #closeViewBookModal,
+  body.printing-book-details .view-modal-footer {
+    display: none !important;
+  }
+
+  body.printing-book-details .view-book-body {
+    padding: 0 !important;
+    overflow: visible !important;
+    max-height: none !important;
+  }
+
+  body.printing-book-details .details-item label {
+    color: #475569 !important;
+  }
+
+  body.printing-book-details .details-item p {
+    color: #0f172a !important;
+  }
+
+  body.printing-book-details #viewBookStatus {
+    color: #0f172a !important;
+    background: #f1f5f9 !important;
+    border: 1px solid #cbd5e1 !important;
+  }
+
+  body.printing-book-details .book-table-card {
+    background: #ffffff !important;
+    border: 1px solid #cbd5e1 !important;
+    overflow: visible !important;
+    margin-top: 14px !important;
+  }
+
+  body.printing-book-details .book-table-card h4 {
+    color: #0f172a !important;
+    background: #f8fafc !important;
+    border-bottom: 1px solid #cbd5e1 !important;
+  }
+
+  body.printing-book-details table {
+    width: 100% !important;
+    min-width: 0 !important;
+    border-collapse: collapse !important;
+  }
+
+  body.printing-book-details th,
+  body.printing-book-details td {
+    color: #0f172a !important;
+    border: 0.5px solid #cbd5e1 !important;
+    padding: 8px 10px !important;
+    font-size: 11px !important;
+    white-space: normal !important;
+  }
+
+  body.printing-book-details th {
+    background: #f1f5f9 !important;
+    font-weight: 700 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  body.printing-book-details .app-person-meta small {
+    color: #475569 !important;
+  }
+}

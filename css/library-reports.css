@@ -83,6 +83,10 @@
   box-sizing: border-box;
 }
 
+.report-print-school-header {
+  display: none;
+}
+
 .topbar {
   display: flex;
   justify-content: space-between;
@@ -197,46 +201,70 @@ tbody tr:hover {
 }
 
 /* Action Buttons */
+.report-actions-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: nowrap;
+}
+
 .librarys-report-actions-btn {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 7px 14px;
-  font-size: 13px;
-  font-weight: 500;
+  justify-content: center;
+  gap: 7px;
+  padding: 8px 14px;
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  line-height: 1;
   cursor: pointer;
-  border: none;
-  transition: all 0.2s ease;
-  margin-right: 6px;
+  border: 1px solid transparent;
+  border-radius: 0 !important;
+  transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease, transform 0.12s ease;
+  margin-right: 0;
   white-space: nowrap;
 }
 
+.librarys-report-actions-btn:active {
+  transform: translateY(1px);
+}
+
+.librarys-report-actions-btn i {
+  font-size: 13px;
+}
+
 .btn-print {
-  background: #f1f5f9;
-  color: #334155;
-  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #0f172a;
+  border-color: #cbd5e1 !important;
 }
 
 .btn-print:hover {
-  background: #e2e8f0;
+  background: #f1f5f9;
+  border-color: #94a3b8 !important;
 }
 
 .btn-pdf {
   background: #dc2626;
   color: #ffffff;
+  border-color: #dc2626 !important;
 }
 
 .btn-pdf:hover {
   background: #b91c1c;
+  border-color: #b91c1c !important;
 }
 
 .btn-excel {
   background: #16a34a;
   color: #ffffff;
+  border-color: #16a34a !important;
 }
 
 .btn-excel:hover {
   background: #15803d;
+  border-color: #15803d !important;
 }
 
 /* Status Badges */
@@ -303,7 +331,11 @@ tbody tr:hover {
     padding-top: 70px;
   }
 
-  .topbar {
+  .report-print-school-header {
+  display: none;
+}
+
+.topbar {
     flex-direction: column;
     align-items: flex-start;
     gap: 14px;
@@ -338,16 +370,37 @@ tbody tr:hover {
 }
 
 /* Print Styles */
+@page {
+  size: auto;
+  margin: 14mm 12mm;
+}
+
 @media print {
-  body {
-    background: #ffffff;
+  *,
+  *::before,
+  *::after {
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+  }
+
+  body,
+  body.app-dark,
+  body.app-dark .librarys-report-main-content {
+    background: #ffffff !important;
+    color: #0f172a !important;
   }
 
   .sidebar,
   .sidebar-overlay,
   .back-librarys-report-btn,
+  .librarian-page-refresh,
+  #librarianPageRefresh,
+  .app-theme-toggle,
   .toolbar,
+  .report-actions-group,
   .librarys-report-actions-btn,
+  .report-actions-col,
   .menu-toggle {
     display: none !important;
   }
@@ -357,15 +410,194 @@ tbody tr:hover {
     padding: 0 !important;
     max-width: 100% !important;
     width: 100% !important;
+    min-height: auto !important;
   }
 
-  .librarys-report-table-card {
-    box-shadow: none;
-    border: 0.5px solid #ccc;
+  .report-print-school-header {
+    display: flex !important;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    padding: 12px 14px !important;
+    margin-bottom: 14px !important;
+    background: #f8fafc !important;
+    border: 1px solid #cbd5e1 !important;
+    border-bottom: 2px solid #0f172a !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .report-print-school-brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .report-print-school-brand img {
+    width: 52px;
+    height: 52px;
+    object-fit: cover;
+    border: 1px solid #cbd5e1 !important;
+    background: #ffffff !important;
+    flex-shrink: 0;
+  }
+
+  .report-print-school-brand h2 {
+    font-size: 16px !important;
+    font-weight: 700 !important;
+    color: #0f172a !important;
+    margin: 0 0 2px 0 !important;
+  }
+
+  .report-print-school-brand p {
+    font-size: 11px !important;
+    color: #475569 !important;
+    margin: 0 !important;
+  }
+
+  .report-print-meta {
+    text-align: right;
+    font-size: 10.5px !important;
+    color: #475569 !important;
+    white-space: nowrap;
+  }
+
+  .report-print-meta span {
+    display: block;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    font-size: 9.5px !important;
+  }
+
+  .report-print-meta strong {
+    color: #0f172a !important;
+    font-size: 11px !important;
+  }
+
+  .topbar {
+    margin-bottom: 14px !important;
+    padding-bottom: 10px !important;
+    border-bottom: 1.5px solid #0f172a !important;
+  }
+
+  .topbar h1,
+  body.app-dark .topbar h1 {
+    color: #0f172a !important;
+    font-size: 20px !important;
+    font-weight: 700 !important;
+  }
+
+  .topbar p,
+  body.app-dark .topbar p {
+    color: #475569 !important;
+    font-size: 11.5px !important;
+  }
+
+  .librarys-report-table-card,
+  body.app-dark .librarys-report-table-card {
+    background: #ffffff !important;
+    box-shadow: none !important;
+    border: 1px solid #cbd5e1 !important;
+    overflow: visible !important;
+    width: 100% !important;
+    margin-bottom: 16px !important;
   }
 
   table {
-    min-width: 100%;
+    min-width: 0 !important;
+    width: 100% !important;
+    table-layout: auto !important;
+    border-collapse: collapse !important;
+  }
+
+  thead {
+    display: table-header-group;
+  }
+
+  thead,
+  body.app-dark thead {
+    background: #f1f5f9 !important;
+    border-bottom: 1px solid #94a3b8 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  th,
+  body.app-dark th {
+    color: #0f172a !important;
+    font-size: 10.5px !important;
+    font-weight: 700 !important;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    padding: 8px 10px !important;
+    white-space: normal !important;
+    border: 0.5px solid #cbd5e1 !important;
+  }
+
+  td,
+  body.app-dark td {
+    color: #0f172a !important;
+    font-size: 11px !important;
+    padding: 8px 10px !important;
+    white-space: normal !important;
+    word-break: break-word !important;
+    border: 0.5px solid #cbd5e1 !important;
+  }
+
+  tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .report-detail-header {
+    margin-bottom: 8px !important;
+  }
+
+  .report-detail-header h3,
+  body.app-dark .report-detail-header h3 {
+    color: #0f172a !important;
+    font-size: 14px !important;
+  }
+
+  .report-detail-count,
+  body.app-dark .report-detail-count {
+    background: #f1f5f9 !important;
+    color: #0f172a !important;
+    border: 0.5px solid #cbd5e1 !important;
+    font-size: 11px !important;
+    padding: 2px 8px !important;
+  }
+
+  .status-badge,
+  body.app-dark .status-badge {
+    padding: 2px 6px !important;
+    font-size: 10px !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .report-metric-borrowed,
+  .report-cell-borrowed,
+  body.app-dark .report-metric-borrowed,
+  body.app-dark .report-cell-borrowed {
+    color: #b45309 !important;
+  }
+
+  .report-metric-returned,
+  .report-cell-available,
+  body.app-dark .report-metric-returned,
+  body.app-dark .report-cell-available {
+    color: #15803d !important;
+  }
+
+  .report-metric-overdue,
+  body.app-dark .report-metric-overdue {
+    color: #b91c1c !important;
+  }
+
+  .report-metric-titles,
+  body.app-dark .report-metric-titles {
+    color: #475569 !important;
   }
 }
 
@@ -390,6 +622,10 @@ body.app-dark *::after {
 
 body {
   background: #f6f5f5;
+}
+
+.report-print-school-header {
+  display: none;
 }
 
 .topbar {
@@ -539,13 +775,34 @@ body.app-dark tbody tr:hover {
 }
 
 body.app-dark .btn-print {
-  background: #27272a;
-  color: #e2e8f0;
-  border: 1px solid #333333 !important;
+  background: #18181b;
+  color: #f4f4f5;
+  border: 1px solid #3f3f46 !important;
 }
 
 body.app-dark .btn-print:hover {
-  background: #333333;
+  background: #27272a;
+  border-color: #52525b !important;
+}
+
+body.app-dark .btn-pdf {
+  background: #dc2626;
+  color: #ffffff;
+  border-color: #ef4444 !important;
+}
+
+body.app-dark .btn-pdf:hover {
+  background: #b91c1c;
+}
+
+body.app-dark .btn-excel {
+  background: #15803d;
+  color: #ffffff;
+  border-color: #22c55e !important;
+}
+
+body.app-dark .btn-excel:hover {
+  background: #166534;
 }
 
 body.app-dark .report-detail-header h3 {

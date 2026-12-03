@@ -67,6 +67,24 @@
       </aside>
 
       <main class="librarys-report-main-content">
+        <section class="report-print-school-header" aria-hidden="true">
+          <div class="report-print-school-brand">
+            <img
+              id="reportSchoolLogo"
+              src="https://api.dicebear.com/7.x/initials/svg?seed=School"
+              alt="School Logo"
+            />
+            <div>
+              <h2 id="reportSchoolName">School Library</h2>
+              <p>Official Library Inventory &amp; Circulation Report</p>
+            </div>
+          </div>
+          <div class="report-print-meta">
+            <span>Generated</span>
+            <strong id="reportGeneratedDate"></strong>
+          </div>
+        </section>
+
         <header class="topbar">
           <div>
             <h1>Library Reports</h1>
@@ -109,15 +127,14 @@
                 <th>Borrowed Books</th>
                 <th>Returned Books</th>
                 <th>Overdue Books</th>
-                <th>Lost Books</th>
                 <th>Available Books</th>
-                <th>Actions</th>
+                <th class="report-actions-col">Actions</th>
               </tr>
             </thead>
 
             <tbody id="librarySummaryBody">
               <tr>
-                <td colspan="7" style="text-align: center; padding: 24px; color: #64748b;">
+                <td colspan="6" style="text-align: center; padding: 24px; color: #64748b;">
                   No saved report on this device yet. Use Refresh to load the latest.
                 </td>
               </tr>

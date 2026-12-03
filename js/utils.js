@@ -1286,3 +1286,127 @@ window.sendNotification = async function (
   routerScript.src = "/js/spa-router.js";
   document.head.appendChild(routerScript);
 })();
+
+window.printBookRecordSlip = function ({ book = {}, record = null, records = null } = {}) {
+  const esc = typeof window.escapeHTML === "function"
+    ? window.escapeHTML
+    : (v) => String(v ?? "");
+  const headerLogo = document.getElementById("appHeaderLogo")?.src || "";
+  const schoolName = document.querySelector(".sidebar-school-name")?.textContent?.trim() || "School Library";
+  const generatedAt = new Date().toLocaleDateString(undefined, {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+  });
+
+  let sheet = document.getElementById("thubPrintSheet");
+  if (!sheet) {
+    sheet = document.createElement("div");
+    sheet.id = "thubPrintSheet";
+    sheet.className = "thub-print-sheet";
+    document.body.appendChild(sheet);
+  }
+
+  const isSingle = Boolean(record);
+  const titleText = isSingle ? "Borrowing Record Slip" : "Book Circulation Records";
+  const deptName = book.department || book.departments?.name || "-";
+
+  const bookInfoHtml = `
+    <div class="thub-print-section">
+      <h3>Book Information</h3>
+      <div class="thub-print-grid">
+        <div><span>Title</span><strong>${esc(book.title || "-")}</strong></div>
+        <div><span>Book Code</span><strong>${esc(book.book_code || "-")}</strong></div>
+        <div><span>Author</span><strong>${esc(book.author || "-")}</strong></div>
+        <div><span>Department</span><strong>${esc(deptName)}</strong></div>
+        <div><span>Shelf Location</span><strong>${esc(book.shelf_location || "-")}</strong></div>
+        <div><span>Copies</span><strong>${esc(book.available ?? book.available_copies ?? "-")} Available / ${esc(book.total_copies ?? "-")} Total</strong></div>
+      </div>
+    </div>
+  `;
+
+  let bodyHtml = "";
+  if (isSingle) {
+    const idLabel = record.borrowerIdLabel || (record.borrowerCode ? "ID" : "");
+    bodyHtml = `
+      <div class="thub-print-section">
+        <h3>Borrower &amp; Circulation Record</h3>
+        <div class="thub-print-grid">
+          <div><span>Borrower Name</span><strong>${esc(record.borrowerName || "Unknown User")}</strong></div>
+          <div><span>Role</span><strong>${esc(record.borrowerRole || "-")}</strong></div>
+          ${record.borrowerCode ? `<div><span>${esc(idLabel || "School ID")}</span><strong>${esc(record.borrowerCode)}</strong></div>` : ""}
+          <div><span>Status</span><strong>${esc(record.status || "-")}</strong></div>
+          <div><span>Borrow Date</span><strong>${esc(record.borrowDate || "-")}</strong></div>
+          <div><span>Due Date</span><strong>${esc(record.dueDate || "-")}</strong></div>
+          <div><span>Return Date</span><strong>${esc(record.returnDate || "-")}</strong></div>
+        </div>
+      </div>
+      <div class="thub-print-signatures">
+        <div><span>Librarian Signature</span><div class="thub-print-sig-line"></div></div>
+        <div><span>Borrower Signature</span><div class="thub-print-sig-line"></div></div>
+      </div>
+    `;
+  } else {
+    const list = Array.isArray(records) ? records : [];
+    const rowsHtml = list.length
+      ? list.map((item) => `
+          <tr>
+            <td>
+              <strong>${esc(item.borrowerName || "Unknown User")}</strong>
+              ${item.borrowerRole ? `<div class="thub-print-sub">${esc(item.borrowerRole)}</div>` : ""}
+              ${item.borrowerCode ? `<div class="thub-print-sub">${esc(item.borrowerIdLabel || "ID")}: ${esc(item.borrowerCode)}</div>` : ""}
+            </td>
+            <td>${esc(item.borrowDate || "-")}</td>
+            <td>${esc(item.dueDate || "-")}</td>
+            <td>${esc(item.returnDate || "-")}</td>
+            <td>${esc(item.status || "-")}</td>
+          </tr>
+        `).join("")
+      : `<tr><td colspan="5" style="text-align:center;">No borrowing history found for this book.</td></tr>`;
+
+    bodyHtml = `
+      <div class="thub-print-section">
+        <h3>Circulation History (${list.length})</h3>
+        <table class="thub-print-table">
+          <thead>
+            <tr>
+              <th>Borrower</th>
+              <th>Borrow Date</th>
+              <th>Due Date</th>
+              <th>Return Date</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+      </div>
+    `;
+  }
+
+  sheet.innerHTML = `
+    <div class="thub-print-header">
+      <div class="thub-print-brand">
+        ${headerLogo ? `<img src="${esc(headerLogo)}" alt="School Logo" />` : ""}
+        <div>
+          <h2>${esc(schoolName)}</h2>
+          <p>${esc(titleText)}</p>
+        </div>
+      </div>
+      <div class="thub-print-date">
+        <span>Printed</span>
+        <strong>${esc(generatedAt)}</strong>
+      </div>
+    </div>
+    ${bookInfoHtml}
+    ${bodyHtml}
+  `;
+
+  document.body.classList.add("thub-printing-sheet");
+  const cleanup = () => {
+    document.body.classList.remove("thub-printing-sheet");
+    window.removeEventListener("afterprint", cleanup);
+  };
+  window.addEventListener("afterprint", cleanup);
+  window.print();
+  setTimeout(cleanup, 1000);
+};

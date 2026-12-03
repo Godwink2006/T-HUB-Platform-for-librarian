@@ -13,6 +13,81 @@ document.addEventListener("DOMContentLoaded", async () => {
   let allBooksData = [];
   let restoredReport = null;
 
+  function syncReportSchoolHeader() {
+    const headerLogo = document.getElementById("appHeaderLogo");
+    const sidebarSchoolName = document.querySelector(".sidebar-school-name");
+    const reportLogo = document.getElementById("reportSchoolLogo");
+    const reportSchoolName = document.getElementById("reportSchoolName");
+    const reportGeneratedDate = document.getElementById("reportGeneratedDate");
+
+    if (reportLogo && headerLogo?.src) {
+      reportLogo.src = headerLogo.src;
+    }
+    if (reportSchoolName) {
+      const name = sidebarSchoolName?.textContent?.trim();
+      if (name) reportSchoolName.textContent = name;
+    }
+    if (reportGeneratedDate) {
+      reportGeneratedDate.textContent = new Date().toLocaleDateString(undefined, {
+        year: "numeric",
+        month: "short",
+        day: "numeric",
+      });
+    }
+  }
+
+  syncReportSchoolHeader();
+  window.addEventListener("beforeprint", syncReportSchoolHeader);
+
+  window.printLibraryReport = function () {
+    syncReportSchoolHeader();
+    ReportsCommon.printReport();
+  };
+
+  window.exportLibraryReport = function () {
+    const headers = [
+      "Book Title",
+      "Author",
+      "Department",
+      "Shelf Location",
+      "Total Copies",
+      "Available Copies",
+      "Currently Borrowed",
+      "Returned Copies",
+      "Overdue Copies",
+      "Status",
+    ];
+
+    const rows = allBooksData.map((b) => [
+      b.title || "Untitled",
+      b.author || "Unknown",
+      b.departments?.name || "General",
+      b.shelf_location || "N/A",
+      b.totalCopies,
+      b.availableCopies,
+      b.borrowedCopies,
+      b.returnedCopies,
+      b.overdueCopies,
+      b.derivedStatus,
+    ]);
+
+    ReportsCommon.exportToCSV("Library_Report", headers, rows);
+  };
+
+  const reportsThemeToggle = document.getElementById("reportsThemeToggle");
+  if (reportsThemeToggle && !reportsThemeToggle.dataset.themeBound) {
+    reportsThemeToggle.dataset.themeBound = "true";
+    reportsThemeToggle.addEventListener("click", () => {
+      const dark = !document.body.classList.contains("app-dark");
+      if (typeof window.setAppTheme === "function") {
+        window.setAppTheme(dark);
+      } else {
+        document.body.classList.toggle("app-dark", dark);
+        localStorage.setItem("tHubTheme", dark ? "dark" : "light");
+      }
+    });
+  }
+
   // Wait for IndexedDB's warm-up, then restore this librarian's report snapshot.
   try {
     await window.thubDBReady;
@@ -264,12 +339,31 @@ document.addEventListener("DOMContentLoaded", async () => {
     } catch (err) {
       console.error("Error fetching library reports:", err);
       if (summaryBody) {
-        summaryBody.innerHTML = `<tr><td colspan="7" style="text-align: center; color: #dc2626; padding: 20px;">Failed to load library metrics: ${ReportsCommon.escapeHTML(err.message)}</td></tr>`;
+        summaryBody.innerHTML = `<tr><td colspan="6" style="text-align: center; color: #dc2626; padding: 20px;">Failed to load library metrics: ${ReportsCommon.escapeHTML(err.message)}</td></tr>`;
       }
       if (detailBody) {
         detailBody.innerHTML = `<tr><td colspan="7" style="text-align: center; color: #dc2626; padding: 20px;">Failed to load catalog inventory.</td></tr>`;
       }
     }
+  }
+
+  function renderSummaryActions() {
+    return `
+      <div class="report-actions-group">
+        <button type="button" class="librarys-report-actions-btn btn-print" title="Print Report" onclick="window.printLibraryReport()">
+          <i class="fa-solid fa-print" aria-hidden="true"></i>
+          <span>Print</span>
+        </button>
+        <button type="button" class="librarys-report-actions-btn btn-pdf" title="Export PDF" onclick="window.printLibraryReport()">
+          <i class="fa-solid fa-file-pdf" aria-hidden="true"></i>
+          <span>PDF</span>
+        </button>
+        <button type="button" class="librarys-report-actions-btn btn-excel" title="Export Excel" onclick="window.exportLibraryReport()">
+          <i class="fa-solid fa-file-excel" aria-hidden="true"></i>
+          <span>Excel</span>
+        </button>
+      </div>
+    `;
   }
 
   function renderSummary(books, globals = {}) {
@@ -283,15 +377,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           <td>0</td>
           <td>0</td>
           <td>0</td>
-          <td>0</td>
-          <td>
-            <button class="librarys-report-actions-btn btn-print" onclick="ReportsCommon.printReport()">
-              <i class="fa-solid fa-print"></i> Print
-            </button>
-            <button class="librarys-report-actions-btn btn-excel" onclick="window.exportLibraryReport()">
-              <i class="fa-solid fa-file-excel"></i> Export Excel
-            </button>
-          </td>
+          <td class="report-actions-col">${renderSummaryActions()}</td>
         </tr>
       `;
       return;
@@ -301,7 +387,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     let totalBorrowedSum = 0;
     let totalReturnedSum = 0;
     let totalOverdueSum = 0;
-    let totalLostSum = 0;
     let totalAvailableSum = 0;
 
     books.forEach((b) => {
@@ -309,7 +394,6 @@ document.addEventListener("DOMContentLoaded", async () => {
       totalBorrowedSum += b.borrowedCopies;
       totalReturnedSum += b.returnedCopies;
       totalOverdueSum += b.overdueCopies;
-      totalLostSum += b.lostCopies;
       totalAvailableSum += b.availableCopies;
     });
 
@@ -319,19 +403,8 @@ document.addEventListener("DOMContentLoaded", async () => {
         <td><strong class="report-metric-borrowed">${ReportsCommon.formatNumber(totalBorrowedSum)}</strong></td>
         <td><strong class="report-metric-returned">${ReportsCommon.formatNumber(totalReturnedSum)}</strong></td>
         <td><strong class="report-metric-overdue">${ReportsCommon.formatNumber(totalOverdueSum)}</strong></td>
-        <td><span class="report-metric-lost">${ReportsCommon.formatNumber(totalLostSum)}</span></td>
         <td><span class="status-badge available">${ReportsCommon.formatNumber(totalAvailableSum)}</span></td>
-        <td>
-          <button class="librarys-report-actions-btn btn-print" title="Print Report" onclick="ReportsCommon.printReport()">
-            <i class="fa-solid fa-print"></i> Print
-          </button>
-          <button class="librarys-report-actions-btn btn-pdf" title="Export PDF" onclick="ReportsCommon.printReport()">
-            <i class="fa-solid fa-file-pdf"></i> PDF
-          </button>
-          <button class="librarys-report-actions-btn btn-excel" title="Export Excel" onclick="window.exportLibraryReport()">
-            <i class="fa-solid fa-file-excel"></i> Excel
-          </button>
-        </td>
+        <td class="report-actions-col">${renderSummaryActions()}</td>
       </tr>
     `;
   }
@@ -368,52 +441,5 @@ document.addEventListener("DOMContentLoaded", async () => {
         `;
       })
       .join("");
-  }
-
-  // Global Excel Export
-  window.exportLibraryReport = function () {
-    const headers = [
-      "Book Title",
-      "Author",
-      "Department",
-      "Shelf Location",
-      "Total Copies",
-      "Available Copies",
-      "Currently Borrowed",
-      "Returned Copies",
-      "Overdue Copies",
-      "Lost Copies",
-      "Status",
-    ];
-
-    const rows = allBooksData.map((b) => [
-      b.title || "Untitled",
-      b.author || "Unknown",
-      b.departments?.name || "General",
-      b.shelf_location || "N/A",
-      b.totalCopies,
-      b.availableCopies,
-      b.borrowedCopies,
-      b.returnedCopies,
-      b.overdueCopies,
-      b.lostCopies,
-      b.derivedStatus,
-    ]);
-
-    ReportsCommon.exportToCSV("Library_Report", headers, rows);
-  };
-
-  const reportsThemeToggle = document.getElementById("reportsThemeToggle");
-  if (reportsThemeToggle && !reportsThemeToggle.dataset.themeBound) {
-    reportsThemeToggle.dataset.themeBound = "true";
-    reportsThemeToggle.addEventListener("click", () => {
-      const dark = !document.body.classList.contains("app-dark");
-      if (typeof window.setAppTheme === "function") {
-        window.setAppTheme(dark);
-      } else {
-        document.body.classList.toggle("app-dark", dark);
-        localStorage.setItem("tHubTheme", dark ? "dark" : "light");
-      }
-    });
   }
 });

@@ -1369,8 +1369,11 @@ async function openViewBookModal(bookId) {
     .forEach((id) => { document.getElementById(id).textContent = "Loading…"; });
   ["viewTotalCopies", "viewAvailableCopies", "viewBorrowedCopies"]
     .forEach((id) => { document.getElementById(id).textContent = "—"; });
+let currentViewBookDetails = null;
+let currentViewBorrowRecords = [];
+
   document.getElementById("viewBorrowHistoryBody").innerHTML =
-    '<tr><td colspan="5" style="text-align:center; padding:15px; color:#666">Loading borrowing history…</td></tr>';
+    '<tr><td colspan="6" style="text-align:center; padding:15px; color:#666">Loading borrowing history…</td></tr>';
   document.getElementById("borrowFromViewBtn").disabled = true;
   document.getElementById("returnBookFromViewBtn").disabled = true;
 
@@ -1450,13 +1453,20 @@ async function openViewBookModal(bookId) {
     document.getElementById("borrowFromViewBtn").disabled = false;
     document.getElementById("returnBookFromViewBtn").disabled = currentlyBorrowed === 0;
 
+    currentViewBookDetails = {
+      ...book,
+      department: book.departments?.name || "-",
+      available,
+    };
+    currentViewBorrowRecords = [];
+
     const historyBody = document.getElementById("viewBorrowHistoryBody");
     historyBody.innerHTML = "";
 
     if (!borrowings || borrowings.length === 0) {
       historyBody.innerHTML = `
         <tr>
-          <td colspan="5" style="text-align: center; padding: 15px; color: #666;">
+          <td colspan="6" style="text-align: center; padding: 15px; color: #666;">
             No borrowing history found for this book.
           </td>
         </tr>
@@ -1480,6 +1490,18 @@ async function openViewBookModal(bookId) {
       const borrowerPhoto = getBorrowerPhotoUrl(record.profiles?.photo_url);
       const returnDateText = record.return_date ? record.return_date : "-";
 
+      const printableRecord = {
+        borrowerName,
+        borrowerRole,
+        borrowerIdLabel: "Student ID",
+        borrowerCode: borrowerId,
+        borrowDate: record.borrow_date || "-",
+        dueDate: record.due_date || "-",
+        returnDate: returnDateText,
+        status: record.status || "-",
+      };
+      currentViewBorrowRecords.push(printableRecord);
+
       const statusClass =
         record.status === "borrowed" ? "status-borrowed" : "status-returned";
 
@@ -1498,7 +1520,18 @@ async function openViewBookModal(bookId) {
         <td>${escapeHTML(record.due_date || "-")}</td>
         <td>${returnDateText}</td>
         <td><span class="${statusClass}">${escapeHtml(record.status)}</span></td>
+        <td>
+          <button type="button" class="borrow-row-print-btn" title="Print this record">
+            <i class="fa-solid fa-print" aria-hidden="true"></i> Print
+          </button>
+        </td>
       `;
+      tr.querySelector(".borrow-row-print-btn")?.addEventListener("click", () => {
+        window.printBookRecordSlip?.({
+          book: currentViewBookDetails,
+          record: printableRecord,
+        });
+      });
       historyBody.appendChild(tr);
     });
   } catch (err) {
@@ -1512,7 +1545,7 @@ async function openViewBookModal(bookId) {
     ["viewTotalCopies", "viewAvailableCopies", "viewBorrowedCopies"]
       .forEach((id) => { document.getElementById(id).textContent = "—"; });
     document.getElementById("viewBorrowHistoryBody").innerHTML =
-      '<tr><td colspan="5" class="library-error-result">Borrowing history could not be loaded.</td></tr>';
+      '<tr><td colspan="6" class="library-error-result">Borrowing history could not be loaded.</td></tr>';
     console.error("Error loading view modal data:", err);
     if (typeof showToast === "function") {
       showToast(libraryErrorMessage(err, "details"), "error");
@@ -1582,6 +1615,16 @@ async function refreshLibraryBookAfterBorrowChange(bookId) {
     }
   });
 }
+
+document
+  .getElementById("printBookDetailsBtn")
+  ?.addEventListener("click", () => {
+    if (!currentViewBookDetails) return;
+    window.printBookRecordSlip?.({
+      book: currentViewBookDetails,
+      records: currentViewBorrowRecords,
+    });
+  });
 
 document
   .getElementById("borrowFromViewBtn")

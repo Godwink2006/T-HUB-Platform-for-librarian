@@ -1259,3 +1259,120 @@ body.app-dark .menu li.active a {
 body.app-dark .menu li.active a i {
   color: #60a5fa !important;
 }
+
+.student-modal-header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.student-modal-print-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 12px;
+  font-size: 13px;
+  font-weight: 600;
+  background: #ffffff;
+  color: #0f172a;
+  border: 1px solid #cbd5e1;
+  border-radius: 0 !important;
+  cursor: pointer;
+  transition: background-color 0.18s ease, border-color 0.18s ease;
+}
+
+.student-modal-print-btn:hover {
+  background: #f1f5f9;
+  border-color: #94a3b8;
+}
+
+body.app-dark .student-modal-print-btn {
+  background: #27272a !important;
+  color: #f4f4f5 !important;
+  border-color: #3f3f46 !important;
+}
+
+body.app-dark .student-modal-print-btn:hover {
+  background: #3f3f46 !important;
+}
+
+@media print {
+  body.printing-book-history *,
+  body.printing-book-history *::before,
+  body.printing-book-history *::after {
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+  }
+
+  body.printing-book-history {
+    background: #ffffff !important;
+    color: #0f172a !important;
+  }
+
+  body.printing-book-history > :not(#studentHistoryModal) {
+    display: none !important;
+  }
+
+  body.printing-book-history #studentHistoryModal {
+    position: static !important;
+    inset: auto !important;
+    display: block !important;
+    width: 100% !important;
+    height: auto !important;
+    background: #ffffff !important;
+    padding: 0 !important;
+    overflow: visible !important;
+  }
+
+  body.printing-book-history .student-modal-card {
+    width: 100% !important;
+    max-width: 100% !important;
+    max-height: none !important;
+    height: auto !important;
+    margin: 0 !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
+    border: none !important;
+    overflow: visible !important;
+  }
+
+  body.printing-book-history .student-modal-header {
+    background: #ffffff !important;
+    border-bottom: 2px solid #0f172a !important;
+    padding: 0 0 10px 0 !important;
+    margin-bottom: 14px !important;
+  }
+
+  body.printing-book-history .student-modal-header h3 {
+    color: #0f172a !important;
+    font-size: 18px !important;
+  }
+
+  body.printing-book-history .student-modal-header-actions {
+    display: none !important;
+  }
+
+  body.printing-book-history .student-modal-body {
+    padding: 0 !important;
+    overflow: visible !important;
+    max-height: none !important;
+    color: #0f172a !important;
+  }
+
+  body.printing-book-history .student-modal-body th,
+  body.printing-book-history .student-modal-body td {
+    color: #0f172a !important;
+    border: 0.5px solid #cbd5e1 !important;
+    padding: 8px 10px !important;
+    font-size: 11px !important;
+    white-space: normal !important;
+  }
+
+  body.printing-book-history .student-modal-body th {
+    background: #f1f5f9 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}

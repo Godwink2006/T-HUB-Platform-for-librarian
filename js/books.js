@@ -607,6 +607,9 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 });
 
+let currentCatalogHistoryBook = null;
+let currentCatalogHistoryRecords = [];
+
 async function openStudentBookHistoryModal(bookId) {
   const modal = document.getElementById("studentHistoryModal");
   if (!modal) {
@@ -700,6 +703,14 @@ async function openStudentBookHistoryModal(bookId) {
       </div>
     `;
 
+    currentCatalogHistoryBook = {
+      ...book,
+      department: deptName,
+      available: availableCopies,
+      total_copies: totalCopies,
+    };
+    currentCatalogHistoryRecords = [];
+
     if (!borrowings || borrowings.length === 0) {
       historyContainer.innerHTML = `
         ${bookSummary}
@@ -712,7 +723,7 @@ async function openStudentBookHistoryModal(bookId) {
       return;
     }
 
-    const rows = borrowings.map((record) => {
+    const rows = borrowings.map((record, index) => {
       const borrower = record.profiles || {};
       const student = Array.isArray(borrower.students) ? borrower.students[0] : borrower.students;
       const borrowerName = borrower.full_name || borrower.email || "Unknown Borrower";
@@ -725,6 +736,17 @@ async function openStudentBookHistoryModal(bookId) {
         ? "fa-circle-exclamation"
         : (record.status === "returned" ? "fa-circle-check" : "fa-book-open");
 
+      currentCatalogHistoryRecords.push({
+        borrowerName,
+        borrowerRole: borrower.role || "",
+        borrowerIdLabel: "Student ID",
+        borrowerCode: student?.student_id || "",
+        borrowDate: formatDate(record.borrow_date),
+        dueDate: formatDate(record.due_date),
+        returnDate: record.return_date ? formatDate(record.return_date) : "Active",
+        status: statusLabel,
+      });
+
       return `
         <div class="circulation-record-card">
           <div class="circulation-record-top">
@@ -732,9 +754,14 @@ async function openStudentBookHistoryModal(bookId) {
               <span class="circulation-borrower-name">${escapeHtml(borrowerName)}${escapeHtml(studentId)}</span>
               <span class="circulation-borrower-sub">${escapeHtml(roleText)}</span>
             </div>
-            <span class="status-badge ${statusClass}">
-              <i class="fa-solid ${statusIcon}"></i> ${escapeHtml(statusLabel)}
-            </span>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <span class="status-badge ${statusClass}">
+                <i class="fa-solid ${statusIcon}"></i> ${escapeHtml(statusLabel)}
+              </span>
+              <button type="button" class="borrow-row-print-btn" data-record-index="${index}" title="Print this record">
+                <i class="fa-solid fa-print" aria-hidden="true"></i> Print
+              </button>
+            </div>
           </div>
           <div class="circulation-dates-grid">
             <div class="circulation-date-col">
@@ -755,6 +782,18 @@ async function openStudentBookHistoryModal(bookId) {
     }).join("");
 
     historyContainer.innerHTML = `${bookSummary}${rows}<div class="modal-bottom-spacer"></div>`;
+    historyContainer.querySelectorAll(".borrow-row-print-btn[data-record-index]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const idx = Number(btn.getAttribute("data-record-index"));
+        const rec = currentCatalogHistoryRecords[idx];
+        if (rec && currentCatalogHistoryBook) {
+          window.printBookRecordSlip?.({
+            book: currentCatalogHistoryBook,
+            record: rec,
+          });
+        }
+      });
+    });
   } catch (err) {
     console.error("Error loading book history:", err);
     if (historyContainer) {
@@ -802,6 +841,14 @@ function closeStudentHistoryModal() {
   if (typeof unLockBodyScroll === "function") {
     unLockBodyScroll();
   }
+}
+
+function printBookHistoryModal() {
+  if (!currentCatalogHistoryBook) return;
+  window.printBookRecordSlip?.({
+    book: currentCatalogHistoryBook,
+    records: currentCatalogHistoryRecords,
+  });
 }
 
 window.addEventListener("click", (e) => {
