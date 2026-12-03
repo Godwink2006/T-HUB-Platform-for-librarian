@@ -117,7 +117,6 @@ document.addEventListener("DOMContentLoaded", async () => {
         if (filterStatus.value === "available") return book.availableCopies > 0;
         if (filterStatus.value === "borrowed") return book.borrowedCopies > 0;
         if (filterStatus.value === "overdue") return book.overdueCopies > 0;
-        if (filterStatus.value === "lost") return book.lostCopies > 0;
         return true;
       });
     }
@@ -313,7 +312,6 @@ document.addEventListener("DOMContentLoaded", async () => {
           if (selectedStatus === "available") return b.availableCopies > 0;
           if (selectedStatus === "borrowed") return b.borrowedCopies > 0;
           if (selectedStatus === "overdue") return b.overdueCopies > 0;
-          if (selectedStatus === "lost") return b.lostCopies > 0;
           return true;
         });
       }

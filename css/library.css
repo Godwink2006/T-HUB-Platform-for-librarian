@@ -325,7 +325,6 @@ tr {
   width: 44px;
   height: 44px;
   place-items: center;
-  border-radius: 50%;
   background: #fee2e2;
   color: #b91c1c;
 }
@@ -1407,9 +1406,7 @@ body.app-dark .status-overdue {
   border: 1px solid #7f1d1d;
 }
 
-/* Table Row Action Buttons */
 .books-actions-btn {
-  border-radius: 50% !important;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1520,7 +1517,6 @@ body.app-dark :is(
   color: #f8fafc !important;
 }
 
-/* Modal Close Buttons */
 body.app-dark :is(
   .book-modal-header,
   .view-book-modal-header,
@@ -1531,7 +1527,6 @@ body.app-dark :is(
   background: #27272a !important;
   color: #cbd5e1 !important;
   border: 1px solid #3f3f46 !important;
-  border-radius: 50% !important;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1744,6 +1739,53 @@ body.app-dark :is(.book-modal-content, .edit-book-modal-content) .file-name-text
   color: #a1a1aa !important;
 }
 
+.book-table-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px 8px;
+  flex-wrap: wrap;
+}
+
+.book-table-card-header h4 {
+  margin: 0;
+  padding: 0;
+}
+
+.history-search-input {
+  width: 260px;
+  max-width: 100%;
+  height: 36px;
+  padding: 0 12px;
+  font-size: 13px;
+  color: #0f172a;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 0 !important;
+  outline: none;
+}
+
+.history-search-input:focus {
+  border-color: #2563eb;
+}
+
+body.app-dark .history-search-input {
+  background: #18181b !important;
+  color: #f4f4f5 !important;
+  border-color: #3f3f46 !important;
+}
+
+body.app-dark .history-search-input::placeholder {
+  color: #71717a !important;
+}
+
+@media print {
+  body.printing-book-details .history-search-input {
+    display: none !important;
+  }
+}
+
 .print-records-btn {
   display: inline-flex;
   align-items: center;
@@ -1764,7 +1806,54 @@ body.app-dark :is(.book-modal-content, .edit-book-modal-content) .file-name-text
   border-color: #94a3b8;
 }
 
-body.app-dark .print-records-btn {
+body.app-dark .book-table-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px 8px;
+  flex-wrap: wrap;
+}
+
+.book-table-card-header h4 {
+  margin: 0;
+  padding: 0;
+}
+
+.history-search-input {
+  width: 260px;
+  max-width: 100%;
+  height: 36px;
+  padding: 0 12px;
+  font-size: 13px;
+  color: #0f172a;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 0 !important;
+  outline: none;
+}
+
+.history-search-input:focus {
+  border-color: #2563eb;
+}
+
+body.app-dark .history-search-input {
+  background: #18181b !important;
+  color: #f4f4f5 !important;
+  border-color: #3f3f46 !important;
+}
+
+body.app-dark .history-search-input::placeholder {
+  color: #71717a !important;
+}
+
+@media print {
+  body.printing-book-details .history-search-input {
+    display: none !important;
+  }
+}
+
+.print-records-btn {
   background: #18181b !important;
   color: #f4f4f5 !important;
   border: 1px solid #3f3f46 !important;

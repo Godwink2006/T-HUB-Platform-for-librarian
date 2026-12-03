@@ -701,6 +701,17 @@ async function openStudentBookHistoryModal(bookId) {
         </h4>
         <span class="modal-circulation-badge">${totalCircCount} records</span>
       </div>
+      ${totalCircCount > 0 ? `
+        <div class="catalog-history-search-wrap">
+          <input
+            type="search"
+            id="catalogHistorySearch"
+            class="history-search-input"
+            placeholder="Search borrower, ID, date, status..."
+            aria-label="Search circulation records"
+          />
+        </div>
+      ` : ""}
     `;
 
     currentCatalogHistoryBook = {
@@ -747,8 +758,21 @@ async function openStudentBookHistoryModal(bookId) {
         status: statusLabel,
       });
 
+      const searchText = [
+        borrowerName,
+        borrower.role,
+        student?.student_id,
+        formatDate(record.borrow_date),
+        formatDate(record.due_date),
+        record.return_date ? formatDate(record.return_date) : "active",
+        statusLabel,
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+
       return `
-        <div class="circulation-record-card">
+        <div class="circulation-record-card" data-history-search="${escapeHtml(searchText)}">
           <div class="circulation-record-top">
             <div>
               <span class="circulation-borrower-name">${escapeHtml(borrowerName)}${escapeHtml(studentId)}</span>
@@ -782,6 +806,24 @@ async function openStudentBookHistoryModal(bookId) {
     }).join("");
 
     historyContainer.innerHTML = `${bookSummary}${rows}<div class="modal-bottom-spacer"></div>`;
+    historyContainer.querySelector("#catalogHistorySearch")?.addEventListener("input", (event) => {
+      const query = String(event.target.value || "").trim().toLowerCase();
+      historyContainer.querySelector("#catalogHistoryEmptyFilter")?.remove();
+      const cards = historyContainer.querySelectorAll(".circulation-record-card");
+      let visibleCount = 0;
+      cards.forEach((card) => {
+        const matches = !query || (card.dataset.historySearch || "").includes(query);
+        card.style.display = matches ? "" : "none";
+        if (matches) visibleCount += 1;
+      });
+      if (visibleCount === 0) {
+        const emptyMsg = document.createElement("div");
+        emptyMsg.id = "catalogHistoryEmptyFilter";
+        emptyMsg.className = "circulation-empty";
+        emptyMsg.innerHTML = "<p>No matching circulation records found.</p>";
+        historyContainer.querySelector(".modal-bottom-spacer")?.before(emptyMsg);
+      }
+    });
     historyContainer.querySelectorAll(".borrow-row-print-btn[data-record-index]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const idx = Number(btn.getAttribute("data-record-index"));

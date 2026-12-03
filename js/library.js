@@ -1349,6 +1349,8 @@ async function handleUpdateBook() {
 }
 
 let currentViewBookId = null;
+let currentViewBookDetails = null;
+let currentViewBorrowRecords = [];
 let viewBookRequestId = 0;
 
 async function openViewBookModal(bookId) {
@@ -1369,8 +1371,10 @@ async function openViewBookModal(bookId) {
     .forEach((id) => { document.getElementById(id).textContent = "Loading…"; });
   ["viewTotalCopies", "viewAvailableCopies", "viewBorrowedCopies"]
     .forEach((id) => { document.getElementById(id).textContent = "—"; });
-let currentViewBookDetails = null;
-let currentViewBorrowRecords = [];
+  currentViewBookDetails = null;
+  currentViewBorrowRecords = [];
+  const historySearchInput = document.getElementById("viewBorrowHistorySearch");
+  if (historySearchInput) historySearchInput.value = "";
 
   document.getElementById("viewBorrowHistoryBody").innerHTML =
     '<tr><td colspan="6" style="text-align:center; padding:15px; color:#666">Loading borrowing history…</td></tr>';
@@ -1505,6 +1509,20 @@ let currentViewBorrowRecords = [];
       const statusClass =
         record.status === "borrowed" ? "status-borrowed" : "status-returned";
 
+      tr.dataset.historyRow = "true";
+      tr.dataset.historySearch = [
+        borrowerName,
+        borrowerRole,
+        borrowerId,
+        record.borrow_date,
+        record.due_date,
+        returnDateText,
+        record.status,
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+
       tr.innerHTML = `
         <td>
           <span class="app-person-cell">
@@ -1615,6 +1633,33 @@ async function refreshLibraryBookAfterBorrowChange(bookId) {
     }
   });
 }
+
+document
+  .getElementById("viewBorrowHistorySearch")
+  ?.addEventListener("input", (event) => {
+    const query = String(event.target.value || "").trim().toLowerCase();
+    const historyBody = document.getElementById("viewBorrowHistoryBody");
+    if (!historyBody) return;
+
+    historyBody.querySelector("#viewBorrowHistoryEmptyFilter")?.remove();
+    const rows = historyBody.querySelectorAll("tr[data-history-row]");
+    if (!rows.length) return;
+
+    let visibleCount = 0;
+    rows.forEach((row) => {
+      const matches = !query || (row.dataset.historySearch || "").includes(query);
+      row.style.display = matches ? "" : "none";
+      if (matches) visibleCount += 1;
+    });
+
+    if (visibleCount === 0) {
+      const emptyRow = document.createElement("tr");
+      emptyRow.id = "viewBorrowHistoryEmptyFilter";
+      emptyRow.innerHTML =
+        '<td colspan="6" style="text-align: center; padding: 15px; color: #666;">No matching borrow history records found.</td>';
+      historyBody.appendChild(emptyRow);
+    }
+  });
 
 document
   .getElementById("printBookDetailsBtn")

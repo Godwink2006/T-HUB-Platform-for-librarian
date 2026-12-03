@@ -570,7 +570,6 @@ body.dashboard-auth-error-open .dashboard-auth-loading__content {
   width: 42px;
   height: 42px;
   place-items: center;
-  border-radius: 50%;
   background: #fef2f2;
   color: #dc2626;
   font-size: 17px;
@@ -780,7 +779,6 @@ body.dashboard-auth-error-open .dashboard-auth-loading__content {
 .dashboard-dot {
   width: 16px;
   height: 16px;
-  border-radius: 50%;
   flex-shrink: 0;
   align-self: flex-start;
   margin-top: 6px;
@@ -1307,7 +1305,6 @@ body.app-dark .dashboard-auth-loading__content h1 {
 .sub-dot {
   width: 12px;
   height: 12px;
-  border-radius: 50%;
   margin-bottom: 2px;
 }
 

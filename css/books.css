@@ -786,7 +786,6 @@ body.app-dark .student-modal-header h3 {
 .student-modal-close-btn {
   width: 36px;
   height: 36px;
-  border-radius: 50% !important;
   border: 1px solid #e2e8f0;
   background: #f1f5f9;
   color: #475569;
@@ -1264,6 +1263,37 @@ body.app-dark .menu li.active a i {
   display: inline-flex;
   align-items: center;
   gap: 8px;
+}
+
+.catalog-history-search-wrap {
+  margin: 0 0 12px 0;
+}
+
+.history-search-input {
+  width: 100%;
+  height: 38px;
+  padding: 0 12px;
+  font-size: 13px;
+  color: #0f172a;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 0 !important;
+  outline: none;
+  box-sizing: border-box;
+}
+
+.history-search-input:focus {
+  border-color: #2563eb;
+}
+
+body.app-dark .history-search-input {
+  background: #18181b !important;
+  color: #f4f4f5 !important;
+  border-color: #3f3f46 !important;
+}
+
+body.app-dark .history-search-input::placeholder {
+  color: #71717a !important;
 }
 
 .student-modal-print-btn {
