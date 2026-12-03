@@ -69,7 +69,6 @@ body.dashboard-auth-error-open .dashboard-container {
 .dashboard-auth-loading__logo {
   width: 92px;
   height: 92px;
-  border-radius: 20px;
 }
 
 .dashboard-auth-loading__content h1 {
@@ -118,7 +117,6 @@ body.dashboard-auth-error-open .dashboard-auth-loading__content {
 #enrollment-dashboard-card,
 #attendance-dashboard-card {
   display: none;
-  border-radius: 20px;
 }
 
 .empty-state {
@@ -203,7 +201,6 @@ body.dashboard-auth-error-open .dashboard-auth-loading__content {
 .menu li.active a {
   background: #fff;
   color: #1d4ed8;
-  border-radius: 20px;
 }
 
 .menu li a i {
@@ -254,7 +251,6 @@ body.dashboard-auth-error-open .dashboard-auth-loading__content {
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
-  border-radius: 20px;
 }
 
 .dashboard-theme-toggle i {
@@ -305,7 +301,6 @@ body.dashboard-auth-error-open .dashboard-auth-loading__content {
   background: #ffff;
   padding: 20px;
   border: 0.5px solid rgb(219, 215, 215);
-  border-radius: 20px;
 }
 
 .dashboard-card[href] {
@@ -340,7 +335,6 @@ body.dashboard-auth-error-open .dashboard-auth-loading__content {
   padding: 20px;
   margin-bottom: 24px;
   box-shadow: 0 0 15px 1px rgba(0, 0, 0, 0.03);
-  border-radius: 20px;
 }
 
 .card-header {
@@ -362,7 +356,6 @@ body.dashboard-auth-error-open .dashboard-auth-loading__content {
   gap: 14px;
   overflow-y: auto;
   height: 300px;
-  border-radius: 20px;
 }
 
 .dashboard-inline-error {
@@ -462,7 +455,6 @@ body.dashboard-auth-error-open .dashboard-auth-loading__content {
 .announcement-status {
   flex: 0 0 auto;
   padding: 3px 9px;
-  border-radius: 999px;
   background: #e2e8f0;
   color: #334155;
   font-size: 11px;

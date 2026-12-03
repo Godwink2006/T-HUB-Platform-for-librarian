@@ -110,7 +110,6 @@
   background: #ffffff;
   color: #334155;
   border: 0.5px solid #cbd5e1;
-  border-radius: 20px;
   font-size: 14px;
   font-weight: 500;
   cursor: pointer;
@@ -135,7 +134,6 @@
 .toolbar input {
   height: 42px;
   border: 0.5px solid #cbd5e1;
-  border-radius: 20px;
   padding: 0 14px;
   outline: none;
   background: #ffffff;
@@ -153,7 +151,6 @@
 
 .librarys-report-table-card {
   background: #ffffff;
-  border-radius: 20px;
   border: 0.5px solid #e2e8f0;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
   overflow-x: auto;
@@ -207,7 +204,6 @@ tbody tr:hover {
   padding: 7px 14px;
   font-size: 13px;
   font-weight: 500;
-  border-radius: 20px;
   cursor: pointer;
   border: none;
   transition: all 0.2s ease;
@@ -247,7 +243,6 @@ tbody tr:hover {
 .status-badge {
   display: inline-block;
   padding: 4px 10px;
-  border-radius: 20px;
   font-size: 12px;
   font-weight: 600;
   text-transform: capitalize;
@@ -296,7 +291,6 @@ tbody tr:hover {
   color: #64748b;
   background: #e2e8f0;
   padding: 3px 10px;
-  border-radius: 20px;
   font-weight: 500;
 }
 

@@ -287,7 +287,7 @@ window.getAuthContext = function (forceRefresh = false) {
 
       const { data: profile, error: profileError } = await window.supabaseClient
         .from("profiles")
-        .select("id, full_name, role, status, school_id")
+        .select("id, full_name, role, status, school_id, photo_url")
         .eq("id", user.id)
         .maybeSingle();
 
@@ -966,14 +966,11 @@ document.addEventListener("DOMContentLoaded", () => {
         window.location.pathname === "/";
       if (isLoginPage) return;
 
-      if (session?.user) {
-        const { data: profile, error } = await window.supabaseClient
-          .from("profiles")
-          .select("status")
-          .eq("id", session.user.id)
-          .maybeSingle();
+      if (session?.user && ["INITIAL_SESSION", "SIGNED_IN", "USER_UPDATED"].includes(event)) {
+        const authCtx = await window.getAuthContext?.(event === "USER_UPDATED");
+        const profile = authCtx?.profile;
 
-        if (error || !profile || profile.status !== "active") {
+        if (!profile || profile.status !== "active") {
           await window.supabaseClient.auth.signOut();
           localStorage.clear();
           sessionStorage.clear();

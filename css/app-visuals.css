@@ -40,63 +40,6 @@ body.app-dark :is(.sidebar, aside.sidebar) {
   border-right-color: #27272a !important;
 }
 
-/* Keep the librarian UI's cards, controls, and dialogs rounded on every screen. */
-body :is(
-    .menu li a,
-    .dashboard-card,
-    .setting-card,
-    .setting-cards,
-    .form-section,
-    .form-section h3,
-    .announcement-cards,
-    .announcement-item,
-    .books-table-card,
-    .book-card,
-    .book-history-borrower,
-    .librarys-report-table-card,
-    .report-detail-section,
-    .login-card,
-    .home-screen-guide,
-    .avatar-edit-container,
-    .profile-information-notice,
-    .school-information-notice,
-    .clear-data-card,
-    .student-modal-card,
-    .book-modal-content,
-    .view-book-modal-content,
-    .edit-book-modal-content,
-    .addBook-modal-content,
-    .editBook-modal-content,
-    .announcement-confirm-modal,
-    .date-modal-content,
-    .modal-content,
-    .toast,
-    .back-my-profiles-btn,
-    .back-school-informations-btn,
-    .back-librarys-report-btn
-  ) {
-  border-radius: 20px !important;
-}
-
-body :is(
-    button,
-    .manage-btn,
-    .add-books-btn,
-    .save-btn,
-    .savepassword-btn,
-    .cancel-btn,
-    .upload-btn,
-    .app-theme-toggle,
-    .login-btn,
-    .books-page-notice button,
-    .status-badge,
-    input:not([type="file"]):not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),
-    select,
-    textarea
-  ) {
-  border-radius: 20px !important;
-}
-
 body table,
 body th,
 body td {

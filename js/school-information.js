@@ -96,17 +96,29 @@ async function compressImageToBlob(file, maxWidth = 800, quality = 0.7) {
   });
 }
 
-async function getSchoolInformationUser() {
+async function getSchoolInformationContext() {
   if (!window.supabaseClient) throw new Error("The database client is unavailable.");
-  const { data, error } = await window.supabaseClient.auth.getSession();
-  if (error) throw error;
-  const user = data?.session?.user;
-  if (!user) {
-    const sessionError = new Error("Your session has expired. Sign in again.");
-    sessionError.status = 401;
-    throw sessionError;
+  let authCtx = typeof window.getAuthContext === "function"
+    ? await window.getAuthContext()
+    : null;
+
+  if (!authCtx?.user) {
+    const { data, error } = await window.supabaseClient.auth.getSession();
+    if (error) throw error;
+    const user = data?.session?.user;
+    if (!user) {
+      const sessionError = new Error("Your session has expired. Sign in again.");
+      sessionError.status = 401;
+      throw sessionError;
+    }
+    return { user, profile: null };
   }
-  return user;
+
+  if (!authCtx.profile?.school_id && typeof window.getAuthContext === "function") {
+    authCtx = await window.getAuthContext(true);
+  }
+
+  return authCtx;
 }
 
 function showSchoolInformationMessage(message, type = "info") {
@@ -161,19 +173,24 @@ function makeSchoolInformationReadOnly(form) {
   form.addEventListener("submit", (event) => event.preventDefault());
 }
 
-async function loadSchoolProfile() {
+async function loadSchoolProfile(authContext = null) {
   try {
-    const user = schoolInformationUser;
+    const context = authContext || await getSchoolInformationContext();
+    const user = context?.user || schoolInformationUser;
     if (!user) return;
 
-    const { data: userProfile, error: profileError } = await supabaseClient
-      .from("profiles")
-      .select("school_id")
-      .eq("id", user.id)
-      .single();
-    if (profileError) throw profileError;
+    let schoolId = context?.profile?.school_id;
+    if (!schoolId) {
+      const { data: userProfile, error: profileError } = await supabaseClient
+        .from("profiles")
+        .select("school_id")
+        .eq("id", user.id)
+        .maybeSingle();
+      if (profileError) throw profileError;
+      schoolId = userProfile?.school_id;
+    }
 
-    if (!userProfile?.school_id) {
+    if (!schoolId) {
       showSchoolInformationMessage("Your account is not linked to a school.", "error");
       return;
     }
@@ -181,12 +198,14 @@ async function loadSchoolProfile() {
     const { data, error } = await supabaseClient
       .from("schools")
       .select("*")
-      .eq("id", userProfile.school_id)
+      .eq("id", schoolId)
       .maybeSingle();
 
     if (error) throw error;
 
     if (data) {
+      const notice = document.getElementById("schoolInformationNotice");
+      if (notice) notice.hidden = true;
       populateSchoolForm(data);
       if (user?.id) {
         window.libraryPageCache?.write(SCHOOL_INFO_CACHE_PAGE, user.id, data);
@@ -222,14 +241,20 @@ document.addEventListener("DOMContentLoaded", async () => {
     document.querySelector("form");
   const loader = document.getElementById("formLoader");
 
-  try {
-    schoolInformationUser = await getSchoolInformationUser();
-  } catch (error) {
-    console.error("Could not load School Information account:", error);
-    showSchoolInformationMessage(schoolInformationErrorMessage(error), "error");
-  }
+  let authContext = null;
+  if (!schoolInfoRestored) {
+    try {
+      authContext = await getSchoolInformationContext();
+      schoolInformationUser = authContext?.user || null;
+    } catch (error) {
+      console.error("Could not load School Information account:", error);
+      showSchoolInformationMessage(schoolInformationErrorMessage(error), "error");
+    }
 
-  if (!schoolInfoRestored) await loadSchoolProfile();
+    if (schoolInformationUser) {
+      await loadSchoolProfile(authContext);
+    }
+  }
 
   makeSchoolInformationReadOnly(form);
   if (loader) loader.style.display = "none";

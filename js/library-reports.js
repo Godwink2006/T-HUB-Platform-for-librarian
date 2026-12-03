@@ -32,6 +32,24 @@ document.addEventListener("DOMContentLoaded", async () => {
   const filterDepartment = document.getElementById("filterDepartment");
   const filterStatus = document.getElementById("filterStatus");
 
+  const renderFilteredReport = () => {
+    let displayBooks = allBooksData;
+    if (filterDepartment?.value) {
+      displayBooks = displayBooks.filter((book) => String(book.department_id) === filterDepartment.value);
+    }
+    if (filterStatus?.value) {
+      displayBooks = displayBooks.filter((book) => {
+        if (filterStatus.value === "available") return book.availableCopies > 0;
+        if (filterStatus.value === "borrowed") return book.borrowedCopies > 0;
+        if (filterStatus.value === "overdue") return book.overdueCopies > 0;
+        if (filterStatus.value === "lost") return book.lostCopies > 0;
+        return true;
+      });
+    }
+    renderSummary(displayBooks, (restoredReport?.globals) || {});
+    renderDetails(displayBooks);
+  };
+
   if (restoredReport) {
     const departments = [...new Map(allBooksData
       .filter((book) => book.department_id && book.departments?.name)
@@ -43,41 +61,30 @@ document.addEventListener("DOMContentLoaded", async () => {
       labelKey: "name",
     });
 
-    const renderSavedReport = () => {
-      let displayBooks = allBooksData;
-      if (filterDepartment?.value) {
-        displayBooks = displayBooks.filter((book) => String(book.department_id) === filterDepartment.value);
-      }
-      if (filterStatus?.value) {
-        displayBooks = displayBooks.filter((book) => {
-          if (filterStatus.value === "available") return book.availableCopies > 0;
-          if (filterStatus.value === "borrowed") return book.borrowedCopies > 0;
-          if (filterStatus.value === "overdue") return book.overdueCopies > 0;
-          if (filterStatus.value === "lost") return book.lostCopies > 0;
-          return true;
-        });
-      }
-      renderSummary(displayBooks, restoredReport.globals || {});
-      renderDetails(displayBooks);
-    };
-    [filterDepartment, filterStatus].forEach((el) => el?.addEventListener("change", renderSavedReport));
+    [filterDepartment, filterStatus].forEach((el) => el?.addEventListener("change", renderFilteredReport));
     return;
   }
 
   const client = window.supabaseClient || supabaseClient;
-  const { data: sessionData, error: sessionError } = await client.auth.getSession();
-  const sessionUser = sessionData?.session?.user;
-  if (sessionError || !sessionUser) {
-    window.location.href = "/login.html";
-    return;
+  const authContext = typeof window.getAuthContext === "function"
+    ? await window.getAuthContext()
+    : null;
+  let sessionUser = authContext?.user || null;
+  if (!sessionUser) {
+    const { data: sessionData, error: sessionError } = await client.auth.getSession();
+    sessionUser = sessionData?.session?.user || null;
+    if (sessionError || !sessionUser) {
+      window.location.href = "/login.html";
+      return;
+    }
   }
-  const authCtx = { user: sessionUser };
+  const authCtx = { user: sessionUser, schoolId: authContext?.profile?.school_id || "" };
   ReportsCommon.populateSelect(filterDepartment, [], {
     placeholder: "All Departments",
     valueKey: "id",
     labelKey: "name",
   });
-  [filterDepartment, filterStatus].forEach((el) => el?.addEventListener("change", fetchAndRenderData));
+  [filterDepartment, filterStatus].forEach((el) => el?.addEventListener("change", renderFilteredReport));
   await fetchAndRenderData();
 
   async function fetchAndRenderData() {
@@ -102,15 +109,44 @@ document.addEventListener("DOMContentLoaded", async () => {
         )
         .order("title", { ascending: true });
 
+      if (authCtx.schoolId) {
+        query = query.eq("school_id", authCtx.schoolId);
+      }
+
       const selectedDepartment = filterDepartment?.value;
       const selectedStatus = filterStatus?.value;
 
-      if (selectedDepartment) query = query.eq("department_id", selectedDepartment);
+      let books = [];
+      let borrowings = [];
 
-      const { data: books, error } = await query;
-      if (error) throw error;
+      if (authCtx.schoolId) {
+        const [booksResult, borrowingsResult] = await Promise.all([
+          query,
+          client
+            .from("book_borrowings")
+            .select("id, book_id, borrower_id, borrow_date, due_date, return_date, status")
+            .eq("school_id", authCtx.schoolId),
+        ]);
+        if (booksResult.error) throw booksResult.error;
+        if (borrowingsResult.error) throw borrowingsResult.error;
+        books = booksResult.data || [];
+        borrowings = borrowingsResult.data || [];
+      } else {
+        const { data: fetchedBooks, error } = await query;
+        if (error) throw error;
+        books = fetchedBooks || [];
+        if (books.length > 0) {
+          const bookIds = books.map((b) => b.id);
+          const { data: fetchedBorrowings, error: borrowError } = await client
+            .from("book_borrowings")
+            .select("id, book_id, borrower_id, borrow_date, due_date, return_date, status")
+            .in("book_id", bookIds);
+          if (borrowError) throw borrowError;
+          borrowings = fetchedBorrowings || [];
+        }
+      }
 
-      const departments = [...new Map((books || [])
+      const departments = [...new Map(books
         .filter((book) => book.department_id && book.departments?.name)
         .map((book) => [book.department_id, { id: book.department_id, name: book.departments.name }]))
         .values()];
@@ -120,7 +156,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         labelKey: "name",
       });
 
-      if (!books || books.length === 0) {
+      if (books.length === 0) {
         allBooksData = [];
         renderSummary([]);
         renderDetails([]);
@@ -131,13 +167,6 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
         return;
       }
-
-      // Fetch book borrowings
-      const bookIds = books.map((b) => b.id);
-      const { data: borrowings } = await client
-        .from("book_borrowings")
-        .select("id, book_id, borrower_id, borrow_date, due_date, return_date, status")
-        .in("book_id", bookIds);
 
       const today = new Date().toISOString().split("T")[0];
 
@@ -220,15 +249,17 @@ document.addEventListener("DOMContentLoaded", async () => {
         totalLostAll,
       };
 
+      restoredReport = {
+        allBooksData,
+        displayBooks,
+        globals,
+      };
+
       renderSummary(displayBooks, globals);
       renderDetails(displayBooks);
 
       if (authCtx?.user?.id) {
-        window.libraryPageCache?.write(LIBRARY_REPORTS_CACHE_PAGE, authCtx.user.id, {
-          allBooksData,
-          displayBooks,
-          globals,
-        });
+        window.libraryPageCache?.write(LIBRARY_REPORTS_CACHE_PAGE, authCtx.user.id, restoredReport);
       }
     } catch (err) {
       console.error("Error fetching library reports:", err);

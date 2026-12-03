@@ -1,29 +1,4 @@
-  .form-section,
-  .form-section h3,
-  .school-logo-preview,
-  .form-group input,
-  .form-group select,
-  .form-group textarea,
-  .cancel-btn,
-  .save-btn,
-  .back-school-informations-btn,
-  .upload-btn,
-  .avatar-edit-container,
-  .school-information-notice,
-  .back-school-informations-btn,
-  .save-btn,
-  .cancel-btn,
-  .form-group input,
-  .form-group select,
-  .form-group textarea,
-  .school-logo-preview,
-  .form-section h3,
-  .form-section,
-  .graduated-school-access .school-information-notice,
-  .upload-btn,
-  .avatar-edit-container {
-    border-radius: 10px;
-  }
+
 
 * {
   margin: 0;

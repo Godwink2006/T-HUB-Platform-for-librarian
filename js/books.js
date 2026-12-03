@@ -326,9 +326,15 @@ async function initializeBooksPage(options = {}) {
 
   try {
     if (!window.supabaseClient) throw new Error("The database client is unavailable.");
-    const { data: authData, error: authError } = await window.supabaseClient.auth.getSession();
-    if (authError) throw authError;
-    const currentUser = authData?.session?.user;
+    const authCtx = typeof window.getAuthContext === "function"
+      ? await window.getAuthContext()
+      : null;
+    let currentUser = authCtx?.user || null;
+    if (!currentUser?.id) {
+      const { data: authData, error: authError } = await window.supabaseClient.auth.getSession();
+      if (authError) throw authError;
+      currentUser = authData?.session?.user;
+    }
     if (!currentUser?.id) {
       const error = new Error("Your session has expired. Please sign in again.");
       error.status = 401;
@@ -345,8 +351,8 @@ async function initializeBooksPage(options = {}) {
       return;
     }
 
-    let profile = { school_id: cachedSchoolId };
-    if (!matchingCachedCatalog) {
+    let profile = authCtx?.profile || { school_id: cachedSchoolId };
+    if (!matchingCachedCatalog && profile?.school_id === undefined) {
       const { data, error: profileError } = await window.supabaseClient
         .from("profiles")
         .select("school_id")

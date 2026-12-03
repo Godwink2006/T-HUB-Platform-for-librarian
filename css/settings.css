@@ -264,7 +264,6 @@ body.settings-modal-open {
 
   .clear-data-card {
     padding: 22px;
-    border-radius: 20px;
   }
 
 @media (max-width: 480px) {
@@ -280,11 +279,6 @@ body.settings-modal-open {
     width: 100%;
   }
 }
-
-  .clear-data-actions button,
-  .clear-data-card {
-    border-radius: 20px;
-  }
 
 @media screen and (max-width: 768px) {
   .settings-container {
@@ -333,19 +327,7 @@ body.settings-modal-open {
     border-radius: 0;
   }
 }
-
-  .setting-card .manage-btn,
-  .setting-card,
-  .menu li.active a {
-    border-radius: 20px;
-  }
-
-  .menu li a:hover {
-    border-radius: 20px;
-  }
-
   .setting-cards {
     grid-template-columns: 1fr;
     gap: 15px;
-    border-radius: 20px;
   }

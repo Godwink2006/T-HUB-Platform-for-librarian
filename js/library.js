@@ -333,22 +333,28 @@ async function handleSaveBook() {
 
     saveButton.textContent = "Inserting into database...";
 
-    const {
-      data: { user },
-      error: authError,
-    } = await window.supabaseClient.auth.getUser();
-    if (authError) throw authError;
+    const authCtx = typeof window.getAuthContext === "function"
+      ? await window.getAuthContext()
+      : null;
+    let schoolId = authCtx?.profile?.school_id;
+    if (!schoolId) {
+      const {
+        data: { user },
+        error: authError,
+      } = await window.supabaseClient.auth.getUser();
+      if (authError) throw authError;
 
-    const { data: profile, error: profileError } = await window.supabaseClient
-      .from("profiles")
-      .select("school_id")
-      .eq("id", user.id)
-      .single();
+      const { data: profile, error: profileError } = await window.supabaseClient
+        .from("profiles")
+        .select("school_id")
+        .eq("id", user.id)
+        .single();
 
-    if (profileError || !profile)
-      throw new Error("Could not determine user school.");
+      if (profileError || !profile)
+        throw new Error("Could not determine user school.");
 
-    const schoolId = profile.school_id;
+      schoolId = profile.school_id;
+    }
 
     const { data: savedBook, error } = await window.supabaseClient
       .from("books")
@@ -544,20 +550,27 @@ let pendingLibraryBookDelete = null;
 
 async function loadLibraryDeletePermission() {
   try {
-    const {
-      data: { user },
-      error: authError,
-    } = await window.supabaseClient.auth.getUser();
-    if (authError) throw authError;
-    if (!user) return;
+    const authCtx = typeof window.getAuthContext === "function"
+      ? await window.getAuthContext()
+      : null;
+    let profile = authCtx?.profile || null;
+    if (!profile) {
+      const {
+        data: { user },
+        error: authError,
+      } = await window.supabaseClient.auth.getUser();
+      if (authError) throw authError;
+      if (!user) return;
 
-    const { data: profile, error } = await window.supabaseClient
-      .from("profiles")
-      .select("role, status")
-      .eq("id", user.id)
-      .maybeSingle();
+      const { data, error } = await window.supabaseClient
+        .from("profiles")
+        .select("role, status")
+        .eq("id", user.id)
+        .maybeSingle();
 
-    if (error) throw error;
+      if (error) throw error;
+      profile = data;
+    }
     canDeleteLibraryBooks =
       String(profile?.role || "").toLowerCase() === "admin" &&
       String(profile?.status || "").toLowerCase() === "active";
@@ -1093,23 +1106,25 @@ async function openEditBookModal(bookId) {
   lockBodyScroll();
 
   try {
-    await loadEditDepartmentDropdown();
-
-    const { data: book, error } = await window.supabaseClient
-      .from("books")
-      .select("*")
-      .eq("id", bookId)
-      .single();
-
-    if (error) throw error;
-    if (!book) throw new Error("Book not found.");
-
-    const { data: activeBorrowings, error: borrowingsError } =
-      await window.supabaseClient
+    const [_, bookResult, borrowingsResult] = await Promise.all([
+      loadEditDepartmentDropdown(),
+      window.supabaseClient
+        .from("books")
+        .select("*")
+        .eq("id", bookId)
+        .single(),
+      window.supabaseClient
         .from("book_borrowings")
         .select("id")
         .eq("book_id", bookId)
-        .eq("status", "borrowed");
+        .eq("status", "borrowed"),
+    ]);
+
+    const { data: book, error } = bookResult;
+    if (error) throw error;
+    if (!book) throw new Error("Book not found.");
+
+    const { data: activeBorrowings, error: borrowingsError } = borrowingsResult;
     if (borrowingsError) throw borrowingsError;
 
     if (requestId !== editBookRequestId) return;
@@ -1363,17 +1378,25 @@ async function openViewBookModal(bookId) {
   if (typeof lockBodyScroll === "function") lockBodyScroll();
 
   try {
-    const { data: book, error: bookError } = await window.supabaseClient
-      .from("books")
-      .select(
-        `
+    const [bookResult, borrowResult] = await Promise.all([
+      window.supabaseClient
+        .from("books")
+        .select(
+          `
         *,
         departments ( name )
       `,
-      )
-      .eq("id", bookId)
-      .single();
+        )
+        .eq("id", bookId)
+        .single(),
+      window.supabaseClient
+        .from("book_borrowings")
+        .select(`*, profiles ( full_name, role, photo_url, students ( student_id ) )`)
+        .eq("book_id", bookId)
+        .order("created_at", { ascending: false }),
+    ]);
 
+    const { data: book, error: bookError } = bookResult;
     if (bookError) throw bookError;
     if (requestId !== viewBookRequestId) return;
 
@@ -1401,11 +1424,7 @@ async function openViewBookModal(bookId) {
     document.getElementById("viewBookDescription").textContent =
       book.description || "-";
 
-    const { data: borrowings, error: borrowError } = await window.supabaseClient
-      .from("book_borrowings")
-      .select(`*, profiles ( full_name, role, photo_url, students ( student_id ) )`)
-      .eq("book_id", bookId)
-      .order("created_at", { ascending: false });
+    const { data: borrowings, error: borrowError } = borrowResult;
 
     if (borrowError) throw borrowError;
     if (requestId !== viewBookRequestId) return;
@@ -1612,24 +1631,31 @@ async function loadBorrowersDropdown(
 
   try {
     if (!borrowerSchoolId) {
-      const {
-        data: { user },
-        error: authError,
-      } = await window.supabaseClient.auth.getUser();
-      if (authError) throw authError;
-      if (!user) throw new Error("User not authenticated.");
+      const authCtx = typeof window.getAuthContext === "function"
+        ? await window.getAuthContext()
+        : null;
+      if (authCtx?.profile?.school_id) {
+        borrowerSchoolId = authCtx.profile.school_id;
+      } else {
+        const {
+          data: { user },
+          error: authError,
+        } = await window.supabaseClient.auth.getUser();
+        if (authError) throw authError;
+        if (!user) throw new Error("User not authenticated.");
 
-      const { data: userProfile, error: profileError } =
-        await window.supabaseClient
-          .from("profiles")
-          .select("school_id")
-          .eq("id", user.id)
-          .single();
-      if (profileError) throw profileError;
-      if (!userProfile?.school_id) {
-        throw new Error("Your profile is not linked to a school.");
+        const { data: userProfile, error: profileError } =
+          await window.supabaseClient
+            .from("profiles")
+            .select("school_id")
+            .eq("id", user.id)
+            .single();
+        if (profileError) throw profileError;
+        if (!userProfile?.school_id) {
+          throw new Error("Your profile is not linked to a school.");
+        }
+        borrowerSchoolId = userProfile.school_id;
       }
-      borrowerSchoolId = userProfile.school_id;
     }
 
     const safeQuery = String(searchTerm || "")
@@ -1830,20 +1856,31 @@ async function handleSaveBorrow() {
   saveBtn.textContent = "Saving...";
 
   try {
-    const { data: authData, error: authError } =
-      await window.supabaseClient.auth.getUser();
-    if (authError || !authData.user) throw new Error("User not authenticated.");
+    let schoolId = borrowerSchoolId;
+    if (!schoolId) {
+      const authCtx = typeof window.getAuthContext === "function"
+        ? await window.getAuthContext()
+        : null;
+      schoolId = authCtx?.profile?.school_id || "";
+    }
 
-    const currentAuthId = authData.user.id;
+    if (!schoolId) {
+      const { data: authData, error: authError } =
+        await window.supabaseClient.auth.getUser();
+      if (authError || !authData.user) throw new Error("User not authenticated.");
 
-    const { data: userProfile, error: profileError } =
-      await window.supabaseClient
-        .from("profiles")
-        .select("school_id")
-        .eq("id", currentAuthId)
-        .single();
+      const currentAuthId = authData.user.id;
 
-    if (profileError) throw profileError;
+      const { data: userProfile, error: profileError } =
+        await window.supabaseClient
+          .from("profiles")
+          .select("school_id")
+          .eq("id", currentAuthId)
+          .single();
+
+      if (profileError) throw profileError;
+      schoolId = userProfile?.school_id || "";
+    }
 
     const insertPayload = {
       book_id: bookId,
@@ -1852,8 +1889,8 @@ async function handleSaveBorrow() {
       status: "borrowed",
     };
 
-    if (userProfile && userProfile.school_id) {
-      insertPayload.school_id = userProfile.school_id;
+    if (schoolId) {
+      insertPayload.school_id = schoolId;
     }
 
     const { error: insertError } = await window.supabaseClient
@@ -2133,9 +2170,11 @@ function initLibraryPage() {
     .getElementById("nextLibraryBooksPage")
     ?.addEventListener("click", () => loadBooksTable({ append: true }));
   Promise.resolve(cachedInventoryAvailable || restoreCachedLibraryPageAsync())
-    .then((hasCachedInventory) => loadLibraryDeletePermission().then(() => {
-      if (!hasCachedInventory) return loadBooksTable();
-    }));
+    .then((hasCachedInventory) => {
+      const tasks = [loadLibraryDeletePermission()];
+      if (!hasCachedInventory) tasks.push(loadBooksTable());
+      return Promise.all(tasks);
+    });
 }
 
 if (document.readyState === "loading") {

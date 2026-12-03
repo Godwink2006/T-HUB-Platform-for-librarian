@@ -189,17 +189,21 @@ async function loadLibraryAnnouncements(schoolId, role) {
   return data || [];
 }
 
-async function loadDashboardLibrarianPhoto(userId) {
+async function loadDashboardLibrarianPhoto(userId, profile = null) {
   const image = document.getElementById("dashboardLibrarianAvatar");
   if (!image || !userId) return null;
 
-  const { data, error } = await window.supabaseClient
-    .from("profiles")
-    .select("full_name, photo_url")
-    .eq("id", userId)
-    .maybeSingle();
+  let data = profile;
+  if (!data || data.photo_url === undefined) {
+    const { data: fetchedProfile, error } = await window.supabaseClient
+      .from("profiles")
+      .select("full_name, photo_url")
+      .eq("id", userId)
+      .maybeSingle();
 
-  if (error) throw error;
+    if (error) throw error;
+    data = fetchedProfile;
+  }
   const alt = `${data?.full_name || "Librarian"} profile photo`;
   image.alt = alt;
 
@@ -234,7 +238,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const schoolId = authContext?.profile?.school_id;
     if (!schoolId) throw new Error("Your account is not linked to a school.");
 
-    const librarianPromise = loadDashboardLibrarianPhoto(authContext.user?.id).catch((error) => {
+    const librarianPromise = loadDashboardLibrarianPhoto(authContext.user?.id, authContext.profile).catch((error) => {
       console.error("Could not load the librarian profile photo:", error);
       return null;
     });

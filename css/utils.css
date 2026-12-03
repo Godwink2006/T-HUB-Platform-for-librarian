@@ -65,10 +65,6 @@ tbody tr:hover {
   object-fit: cover;
 }
 
-.toast{
-  border-radius: 20px;
-}
-
   .menu-toggle {
     display: flex;
     align-items: center;
@@ -80,7 +76,6 @@ tbody tr:hover {
     color: #ffffff;
     border: none;
     padding: 10px 14px;
-    border-radius: 20px;
     font-size: 20px;
     cursor: pointer;
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
@@ -197,11 +192,6 @@ tbody tr:hover {
   }
 }
 
- .menu li a,
-  .sidebar-school-name {
-    border-radius: 20px;
-  }
-
 .toast-container {
   position: fixed;
   top: 20px;
@@ -279,7 +269,6 @@ a[class*="btn"] svg {
   min-height: 42px;
   padding: 0 16px;
   border: 1px solid #d7deea;
-  border-radius: 12px;
   background: #fff;
   color: #1d4ed8;
   font: inherit;

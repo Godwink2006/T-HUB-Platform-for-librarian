@@ -266,20 +266,6 @@ body {
   height: 100%;
   object-fit: cover;
 }
- .form-section,
-  .form-section h3,
-  .form-group input,
-  .form-group select,
-  .form-group textarea,
-  .cancel-btn,
-  .save-btn,
-  .savepassword-btn,
-  .upload-btn,
-  .back-my-profiles-btn,
-  .avatar-edit-container,
-  .profile-information-notice {
-    border-radius: 20px !important;
-  }
 
 @media (min-width: 1200px) {
   .my-profiles-page {
