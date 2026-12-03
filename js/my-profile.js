@@ -165,11 +165,35 @@ async function loadMyProfile(options = {}) {
   }
 }
 
+function extractAvatarStoragePath(photoUrl) {
+  if (!photoUrl || photoUrl === DEFAULT_AVATAR) return null;
+  try {
+    const cleanUrl = String(photoUrl).split("?")[0];
+    const marker = "/storage/v1/object/public/avatars/";
+    const idx = cleanUrl.indexOf(marker);
+    if (idx === -1) return null;
+    return decodeURIComponent(cleanUrl.slice(idx + marker.length));
+  } catch {
+    return null;
+  }
+}
+
+function updateDeletePhotoButtonVisibility() {
+  const deleteBtn = document.getElementById("deleteProfilePhotoBtn");
+  if (!deleteBtn) return;
+  const fileInput = document.getElementById("myProfilePhoto");
+  const hasPendingFile = Boolean(fileInput?.files?.length);
+  const currentUrl = currentProfileData?.photoUrl || "";
+  const hasCustomPhoto = Boolean(currentUrl && currentUrl !== DEFAULT_AVATAR);
+  deleteBtn.hidden = !(hasPendingFile || hasCustomPhoto);
+}
+
 function populateProfileForm(data) {
   document.getElementById("fullName").value = data.fullName;
   document.getElementById("emailAddress").value = data.email;
   document.getElementById("phoneNumber").value = data.phone;
   document.getElementById("profileAvatar").src = data.photoUrl;
+  updateDeletePhotoButtonVisibility();
 }
 
 function compressImageToBlob(file, maxWidth = 800, quality = 0.7) {
@@ -266,7 +290,10 @@ async function handleUpdateProfile(event) {
   let emailUpdateRequested = false;
 
   try {
-    let photoUrl = currentProfileData?.photoUrl;
+    let photoUrl =
+      currentProfileData?.photoUrl && currentProfileData.photoUrl !== DEFAULT_AVATAR
+        ? currentProfileData.photoUrl
+        : null;
 
     if (fileInput && fileInput.files[0]) {
       const file = fileInput.files[0];
@@ -438,8 +465,13 @@ document.addEventListener("DOMContentLoaded", () => {
         };
         reader.readAsDataURL(file);
       }
+      updateDeletePhotoButtonVisibility();
     });
   }
+
+  document
+    .getElementById("deleteProfilePhotoBtn")
+    ?.addEventListener("click", handleDeleteProfilePhoto);
 
   document
     .getElementById("fullName")
@@ -551,4 +583,83 @@ document.addEventListener("DOMContentLoaded", function () {
   profileSection?.classList.add("profile-information-editable");
   saveBtn.style.display = "flex";
 });
+
+async function handleDeleteProfilePhoto() {
+  const fileInput = document.getElementById("myProfilePhoto");
+  const deleteBtn = document.getElementById("deleteProfilePhotoBtn");
+  const avatarImg = document.getElementById("profileAvatar");
+
+  if (fileInput?.files?.length) {
+    fileInput.value = "";
+    if (avatarImg) {
+      avatarImg.src = currentProfileData?.photoUrl || DEFAULT_AVATAR;
+    }
+    updateDeletePhotoButtonVisibility();
+    checkProfileChanges();
+    return;
+  }
+
+  if (!currentProfileData?.photoUrl || currentProfileData.photoUrl === DEFAULT_AVATAR) {
+    updateDeletePhotoButtonVisibility();
+    return;
+  }
+
+  if (deleteBtn) {
+    deleteBtn.disabled = true;
+    deleteBtn.textContent = "Deleting...";
+  }
+
+  try {
+    const authCtx = typeof window.getAuthContext === "function"
+      ? await window.getAuthContext()
+      : null;
+    let user = authCtx?.user || null;
+    if (!user) {
+      const { data, error } = await supabaseClient.auth.getUser();
+      if (error) throw error;
+      user = data?.user || null;
+    }
+    if (!user) {
+      showMyProfileError({ status: 401 }, "profile");
+      return;
+    }
+
+    const oldStoragePath = extractAvatarStoragePath(currentProfileData.photoUrl);
+
+    const { error: updateError } = await supabaseClient
+      .from("profiles")
+      .update({ photo_url: null })
+      .eq("id", user.id);
+
+    if (updateError) throw updateError;
+
+    if (oldStoragePath) {
+      await supabaseClient.storage
+        .from("avatars")
+        .remove([oldStoragePath])
+        .catch((err) => console.warn("Could not remove old avatar file:", err));
+    }
+
+    currentProfileData = {
+      ...currentProfileData,
+      photoUrl: DEFAULT_AVATAR,
+    };
+    if (avatarImg) avatarImg.src = DEFAULT_AVATAR;
+    saveMyProfileCache(user.id);
+    window.clearAuthContext?.();
+    window.clearSupabaseReadCache?.();
+    updateDeletePhotoButtonVisibility();
+    checkProfileChanges();
+    if (typeof showToast === "function") {
+      showToast("Profile photo deleted.", "success");
+    }
+  } catch (err) {
+    showMyProfileError(err, "profile");
+  } finally {
+    if (deleteBtn) {
+      deleteBtn.disabled = false;
+      deleteBtn.innerHTML = '<i class="fa-solid fa-trash" aria-hidden="true"></i> Delete Photo';
+    }
+  }
+}
 
