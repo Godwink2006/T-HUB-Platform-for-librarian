@@ -2275,6 +2275,7 @@ async function subscribeToLibraryInventoryRealtime() {
   let active = true;
   let refreshTimer = null;
   let refreshPending = false;
+  let connectionFailureShown = false;
   const refreshInventory = async () => {
     if (!active) return;
     if (libraryBooksLoading) {
@@ -2307,8 +2308,14 @@ async function subscribeToLibraryInventoryRealtime() {
       filter: `school_id=eq.${schoolId}`,
     }, scheduleRefresh)
     .subscribe((status, error) => {
-      if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+      if ((status === "CHANNEL_ERROR" || status === "TIMED_OUT") && !connectionFailureShown) {
+        connectionFailureShown = true;
         console.warn("Library inventory realtime subscription is unavailable:", error || status);
+        window.showToast?.(
+          "Inventory live updates are disconnected. Enable books and book_borrowings in the Supabase Realtime publication.",
+          "error",
+          9000,
+        );
       }
     });
 

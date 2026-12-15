@@ -152,6 +152,7 @@ function subscribeToDashboardChanges(authContext) {
   let refreshInProgress = false;
   let refreshQueued = false;
   let active = true;
+  let connectionFailureShown = false;
 
   const refresh = async () => {
     if (!active) return;
@@ -205,8 +206,14 @@ function subscribeToDashboardChanges(authContext) {
       filter: `school_id=eq.${schoolId}`,
     }, scheduleRefresh)
     .subscribe((status, error) => {
-      if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+      if ((status === "CHANNEL_ERROR" || status === "TIMED_OUT") && !connectionFailureShown) {
+        connectionFailureShown = true;
         console.warn("Dashboard realtime subscription is unavailable:", error || status);
+        window.showToast?.(
+          "Dashboard live updates are disconnected. Enable profiles, books, book_borrowings, and announcements in the Supabase Realtime publication.",
+          "error",
+          9000,
+        );
       }
     });
 
