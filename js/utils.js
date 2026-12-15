@@ -590,10 +590,141 @@ window.forceLogout = async function () {
   window.studentPageCache = cacheApi;
   window.pageCache = cacheApi;
 
-  // Keep snapshots for pages outside the current SPA route from appearing
-  // current after a database change. The active page keeps its own channel for
-  // updating the visible UI; this shared channel invalidates cached snapshots
-  // for the other librarian pages until they are opened again.
+  async function refreshRealtimeCachedPage(page, client, userId, schoolId) {
+    const number = (value) => new Intl.NumberFormat().format(Number(value) || 0);
+    if (page === "dashboard") {
+      const today = new Date().toISOString().slice(0, 10);
+      const results = await Promise.all([
+        client.from("profiles").select("id", { count: "exact", head: true }).eq("school_id", schoolId),
+        client.from("books").select("id", { count: "exact", head: true }).eq("school_id", schoolId),
+        client.from("book_borrowings").select("id", { count: "exact", head: true })
+          .eq("school_id", schoolId).in("status", ["borrowed", "overdue"]),
+        client.from("book_borrowings").select("id", { count: "exact", head: true })
+          .eq("school_id", schoolId).eq("status", "returned"),
+        client.from("announcements").select("title, message, status, target_audience, created_at")
+          .eq("school_id", schoolId).or(`expiry_date.is.null,expiry_date.gte.${today}`)
+          .order("created_at", { ascending: false }),
+        client.from("profiles").select("full_name, photo_url, role").eq("id", userId).maybeSingle(),
+      ]);
+      const failed = results.find((result) => result.error);
+      if (failed?.error) throw failed.error;
+      const previous = (await cacheApi.readAsync("dashboard", userId))?.data || {};
+      const profile = results[5].data || {};
+      const metrics = ["dashboardBookTitles", "dashboardBorrowed", "dashboardReturned"];
+      const counts = [results[1].count, results[2].count, results[3].count];
+      const details = ["Titles in the school catalog", "Books currently out", "Completed returns on record"];
+      const snapshot = {
+        ...previous,
+        role: profile.role || previous.role || "librarian",
+        schoolId,
+        userCount: number(results[0].count),
+        userSubtext: "Profiles linked to this school",
+        metrics: Object.fromEntries(metrics.map((id, index) => [id, {
+          count: number(counts[index]), detail: details[index],
+        }])),
+        announcements: results[4].data || [],
+        librarian: {
+          photoUrl: profile.photo_url || "",
+          alt: `${profile.full_name || "Librarian"} profile photo`,
+        },
+      };
+      cacheApi.write("dashboard", userId, snapshot);
+      return;
+    }
+
+    if (page === "books") {
+      const { data, error } = await client.from("books").select("*, departments ( name )")
+        .eq("school_id", schoolId).order("created_at", { ascending: false, nullsFirst: false })
+        .order("id", { ascending: false }).range(0, 12);
+      if (error) throw error;
+      const rows = data || [];
+      const payload = {
+        savedAt: Date.now(), userId, schoolId,
+        books: rows.slice(0, 12), hasMore: rows.length > 12,
+      };
+      const key = `thubLibraryBooksCatalog:v2:${userId}:${schoolId}`;
+      if (window.thubDB) window.thubDB.setSync(window.thubDB.STORES.BOOKS_CACHE, key, payload);
+      else localStorage.setItem(key, JSON.stringify(payload));
+      return;
+    }
+
+    if (page === "library") {
+      const { data: books, error } = await client.from("books").select("*, departments ( name )")
+        .eq("school_id", schoolId).order("created_at", { ascending: false })
+        .order("id", { ascending: false }).range(0, 30);
+      if (error) throw error;
+      const rows = books || [];
+      const visible = rows.slice(0, 30);
+      if (visible.length) {
+        const { data: borrowings, error: borrowError } = await client.from("book_borrowings")
+          .select("book_id, status").eq("school_id", schoolId).eq("status", "borrowed")
+          .in("book_id", visible.map((book) => book.id));
+        if (borrowError) throw borrowError;
+        const counts = new Map();
+        (borrowings || []).forEach((item) => counts.set(item.book_id, (counts.get(item.book_id) || 0) + 1));
+        visible.forEach((book) => { book._cachedBorrowedCount = counts.get(book.id) || 0; });
+      }
+      cacheApi.write("library", userId, { books: visible, hasMore: rows.length > 30 });
+      return;
+    }
+
+    if (page === "library-reports") {
+      const [booksResult, borrowingsResult] = await Promise.all([
+        client.from("books").select("id, title, author, book_code, total_copies, shelf_location, status, department_id, departments ( id, name )")
+          .eq("school_id", schoolId).order("title", { ascending: true }),
+        client.from("book_borrowings").select("id, book_id, borrower_id, borrow_date, due_date, return_date, status")
+          .eq("school_id", schoolId),
+      ]);
+      if (booksResult.error) throw booksResult.error;
+      if (borrowingsResult.error) throw borrowingsResult.error;
+      const borrowMap = new Map();
+      const globals = { totalReturnedAll: 0, totalOverdueAll: 0, totalLostAll: 0 };
+      const today = new Date().toISOString().slice(0, 10);
+      (borrowingsResult.data || []).forEach((borrow) => {
+        const counts = borrowMap.get(borrow.book_id) || { borrowed: 0, returned: 0, overdue: 0, lost: 0 };
+        const status = String(borrow.status || "").toLowerCase();
+        if (status === "returned") { counts.returned += 1; globals.totalReturnedAll += 1; }
+        else if (status === "lost") { counts.lost += 1; globals.totalLostAll += 1; }
+        else if (status === "overdue" || (status === "borrowed" && borrow.due_date && borrow.due_date < today)) {
+          counts.overdue += 1; counts.borrowed += 1; globals.totalOverdueAll += 1;
+        } else if (status === "borrowed") counts.borrowed += 1;
+        borrowMap.set(borrow.book_id, counts);
+      });
+      const allBooksData = (booksResult.data || []).map((book) => {
+        const counts = borrowMap.get(book.id) || { borrowed: 0, returned: 0, overdue: 0, lost: 0 };
+        const totalCopies = Number(book.total_copies) || 0;
+        const availableCopies = Math.max(0, totalCopies - counts.borrowed);
+        let derivedStatus = "available";
+        if (availableCopies === 0 && totalCopies > 0) derivedStatus = "borrowed";
+        if (counts.overdue > 0) derivedStatus = "overdue";
+        if (counts.lost > 0 && totalCopies === 0) derivedStatus = "lost";
+        return {
+          ...book, totalCopies, availableCopies, borrowedCopies: counts.borrowed,
+          returnedCopies: counts.returned, overdueCopies: counts.overdue,
+          lostCopies: counts.lost, derivedStatus,
+        };
+      });
+      cacheApi.write("library-reports", userId, { allBooksData, displayBooks: allBooksData, globals });
+      return;
+    }
+
+    if (page === "school-information") {
+      const { data, error } = await client.from("schools").select("*").eq("id", schoolId).maybeSingle();
+      if (error) throw error;
+      if (data) cacheApi.write("school-information", userId, data);
+      return;
+    }
+
+    if (page === "notifications") {
+      const { data, error } = await client.from("notifications").select("*")
+        .eq("user_id", userId).order("created_at", { ascending: false });
+      if (error) throw error;
+      cacheApi.write("notifications", userId, data || []);
+    }
+  }
+
+  // The shared channel refreshes affected IndexedDB snapshots in the background.
+  // Route-specific channels continue to repaint the page that is currently open.
   window.initializeLibrarianRealtimeCacheSync = async function () {
     if (window.__librarianRealtimeCacheSyncStarted || window.__librarianRealtimeCacheSyncStarting) return;
     window.__librarianRealtimeCacheSyncStarting = true;
@@ -623,6 +754,29 @@ window.forceLogout = async function () {
       schools: ["school-information"],
       notifications: ["notifications"],
     };
+    const pendingPages = new Set();
+    let refreshTimer = null;
+    let refreshActive = false;
+    const scheduleCacheRefresh = (table) => {
+      window.clearSupabaseReadCache?.();
+      (affectedPages[table] || []).forEach((page) => pendingPages.add(page));
+      clearTimeout(refreshTimer);
+      refreshTimer = setTimeout(async () => {
+        if (refreshActive || !pendingPages.size) return;
+        refreshActive = true;
+        const pages = [...pendingPages];
+        pendingPages.clear();
+        await Promise.allSettled(pages.map(async (page) => {
+          try {
+            await refreshRealtimeCachedPage(page, client, userId, schoolId);
+          } catch (error) {
+            console.warn(`Could not refresh the saved ${page} snapshot after a realtime event:`, error);
+          }
+        }));
+        refreshActive = false;
+        if (pendingPages.size) scheduleCacheRefresh("__flush__");
+      }, 250);
+    };
     let channel = client.channel(`librarian-app-cache-sync:${schoolId}:${userId}`);
     ["profiles", "books", "book_borrowings", "announcements"].forEach((table) => {
       channel = channel.on("postgres_changes", {
@@ -630,7 +784,7 @@ window.forceLogout = async function () {
         schema: "public",
         table,
         filter: `school_id=eq.${schoolId}`,
-      }, () => invalidatePages(affectedPages[table]));
+      }, () => scheduleCacheRefresh(table));
     });
     channel = channel
       .on("postgres_changes", {
@@ -638,13 +792,13 @@ window.forceLogout = async function () {
         schema: "public",
         table: "schools",
         filter: `id=eq.${schoolId}`,
-      }, () => invalidatePages(affectedPages.schools))
+      }, () => scheduleCacheRefresh("schools"))
       .on("postgres_changes", {
         event: "*",
         schema: "public",
         table: "notifications",
         filter: `user_id=eq.${userId}`,
-      }, () => invalidatePages(affectedPages.notifications))
+      }, () => scheduleCacheRefresh("notifications"))
       .subscribe((status, error) => {
         if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
           console.warn("Librarian app realtime cache sync is unavailable:", error || status);
@@ -652,18 +806,6 @@ window.forceLogout = async function () {
       });
     window.__librarianRealtimeCacheChannel = channel;
 
-    function invalidatePages(pages) {
-      pages.forEach((page) => cacheApi.clear(page, userId));
-      if (pages.includes("books")) {
-        const bookCacheKey = `thubLibraryBooksCatalog:v2:${userId}:${schoolId}`;
-        const legacyBookCacheKey = `thubStudentBooksCatalog:v2:${userId}:${schoolId}`;
-        [bookCacheKey, legacyBookCacheKey].forEach((key) => {
-          window.thubDB?.deleteSync(window.thubDB.STORES.BOOKS_CACHE, key);
-          localStorage.removeItem(key);
-        });
-      }
-      window.clearSupabaseReadCache?.();
-    }
   };
 
   window.supabaseClient?.auth?.onAuthStateChange((event) => {
