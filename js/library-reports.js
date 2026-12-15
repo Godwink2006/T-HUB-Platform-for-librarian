@@ -39,6 +39,21 @@ document.addEventListener("DOMContentLoaded", async () => {
   syncReportSchoolHeader();
   window.addEventListener("beforeprint", syncReportSchoolHeader);
 
+  const client = window.supabaseClient || supabaseClient;
+  const authContext = typeof window.getAuthContext === "function"
+    ? await window.getAuthContext()
+    : null;
+  let sessionUser = authContext?.user || null;
+  if (!sessionUser) {
+    const { data: sessionData, error: sessionError } = await client.auth.getSession();
+    sessionUser = sessionData?.session?.user || null;
+    if (sessionError || !sessionUser) {
+      window.location.href = "/login.html";
+      return;
+    }
+  }
+  const authCtx = { user: sessionUser, schoolId: authContext?.profile?.school_id || "" };
+
   window.printLibraryReport = function () {
     syncReportSchoolHeader();
     ReportsCommon.printReport();
@@ -136,23 +151,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
 
     [filterDepartment, filterStatus].forEach((el) => el?.addEventListener("change", renderFilteredReport));
+    subscribeToReportsRealtime();
     return;
   }
 
-  const client = window.supabaseClient || supabaseClient;
-  const authContext = typeof window.getAuthContext === "function"
-    ? await window.getAuthContext()
-    : null;
-  let sessionUser = authContext?.user || null;
-  if (!sessionUser) {
-    const { data: sessionData, error: sessionError } = await client.auth.getSession();
-    sessionUser = sessionData?.session?.user || null;
-    if (sessionError || !sessionUser) {
-      window.location.href = "/login.html";
-      return;
-    }
-  }
-  const authCtx = { user: sessionUser, schoolId: authContext?.profile?.school_id || "" };
   ReportsCommon.populateSelect(filterDepartment, [], {
     placeholder: "All Departments",
     valueKey: "id",
@@ -160,6 +162,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   });
   [filterDepartment, filterStatus].forEach((el) => el?.addEventListener("change", renderFilteredReport));
   await fetchAndRenderData();
+  subscribeToReportsRealtime();
 
   async function fetchAndRenderData() {
     try {
@@ -343,6 +346,61 @@ document.addEventListener("DOMContentLoaded", async () => {
         detailBody.innerHTML = `<tr><td colspan="7" style="text-align: center; color: #dc2626; padding: 20px;">Failed to load catalog inventory.</td></tr>`;
       }
     }
+  }
+
+  function subscribeToReportsRealtime() {
+    if (!client || !authCtx.schoolId) return;
+    let active = true;
+    let refreshTimer = null;
+    let refreshInProgress = false;
+    let refreshQueued = false;
+    const refresh = async () => {
+      if (!active) return;
+      if (refreshInProgress) {
+        refreshQueued = true;
+        return;
+      }
+      refreshInProgress = true;
+      try {
+        window.clearSupabaseReadCache?.();
+        await fetchAndRenderData();
+      } finally {
+        refreshInProgress = false;
+        if (refreshQueued && active) {
+          refreshQueued = false;
+          refresh();
+        }
+      }
+    };
+    const scheduleRefresh = () => {
+      clearTimeout(refreshTimer);
+      refreshTimer = setTimeout(refresh, 300);
+    };
+    const channel = client
+      .channel(`librarian-library-reports:${authCtx.schoolId}:${authCtx.user.id}`)
+      .on("postgres_changes", {
+        event: "*",
+        schema: "public",
+        table: "books",
+        filter: `school_id=eq.${authCtx.schoolId}`,
+      }, scheduleRefresh)
+      .on("postgres_changes", {
+        event: "*",
+        schema: "public",
+        table: "book_borrowings",
+        filter: `school_id=eq.${authCtx.schoolId}`,
+      }, scheduleRefresh)
+      .subscribe((status, error) => {
+        if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+          console.warn("Library reports realtime subscription is unavailable:", error || status);
+        }
+      });
+
+    document.addEventListener("spa:before-navigate", () => {
+      active = false;
+      clearTimeout(refreshTimer);
+      client.removeChannel(channel);
+    }, { once: true });
   }
 
   function renderSummaryActions() {

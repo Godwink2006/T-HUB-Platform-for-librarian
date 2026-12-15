@@ -590,8 +590,93 @@ window.forceLogout = async function () {
   window.studentPageCache = cacheApi;
   window.pageCache = cacheApi;
 
+  // Keep snapshots for pages outside the current SPA route from appearing
+  // current after a database change. The active page keeps its own channel for
+  // updating the visible UI; this shared channel invalidates cached snapshots
+  // for the other librarian pages until they are opened again.
+  window.initializeLibrarianRealtimeCacheSync = async function () {
+    if (window.__librarianRealtimeCacheSyncStarted || window.__librarianRealtimeCacheSyncStarting) return;
+    window.__librarianRealtimeCacheSyncStarting = true;
+    const client = window.supabaseClient;
+    let authContext;
+    try {
+      authContext = await window.getAuthContext?.();
+    } catch (error) {
+      window.__librarianRealtimeCacheSyncStarting = false;
+      console.warn("Could not initialize librarian app realtime cache sync:", error);
+      return;
+    }
+    const schoolId = authContext?.profile?.school_id;
+    const userId = authContext?.user?.id;
+    if (!client || !schoolId || !userId) {
+      window.__librarianRealtimeCacheSyncStarting = false;
+      return;
+    }
+
+    window.__librarianRealtimeCacheSyncStarted = true;
+    window.__librarianRealtimeCacheSyncStarting = false;
+    const affectedPages = {
+      profiles: ["dashboard"],
+      books: ["dashboard", "books", "library", "library-reports"],
+      book_borrowings: ["dashboard", "books", "library", "library-reports"],
+      announcements: ["dashboard"],
+      schools: ["school-information"],
+      notifications: ["notifications"],
+    };
+    let channel = client.channel(`librarian-app-cache-sync:${schoolId}:${userId}`);
+    ["profiles", "books", "book_borrowings", "announcements"].forEach((table) => {
+      channel = channel.on("postgres_changes", {
+        event: "*",
+        schema: "public",
+        table,
+        filter: `school_id=eq.${schoolId}`,
+      }, () => invalidatePages(affectedPages[table]));
+    });
+    channel = channel
+      .on("postgres_changes", {
+        event: "*",
+        schema: "public",
+        table: "schools",
+        filter: `id=eq.${schoolId}`,
+      }, () => invalidatePages(affectedPages.schools))
+      .on("postgres_changes", {
+        event: "*",
+        schema: "public",
+        table: "notifications",
+        filter: `user_id=eq.${userId}`,
+      }, () => invalidatePages(affectedPages.notifications))
+      .subscribe((status, error) => {
+        if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+          console.warn("Librarian app realtime cache sync is unavailable:", error || status);
+        }
+      });
+    window.__librarianRealtimeCacheChannel = channel;
+
+    function invalidatePages(pages) {
+      pages.forEach((page) => cacheApi.clear(page, userId));
+      if (pages.includes("books")) {
+        const bookCacheKey = `thubLibraryBooksCatalog:v2:${userId}:${schoolId}`;
+        const legacyBookCacheKey = `thubStudentBooksCatalog:v2:${userId}:${schoolId}`;
+        [bookCacheKey, legacyBookCacheKey].forEach((key) => {
+          window.thubDB?.deleteSync(window.thubDB.STORES.BOOKS_CACHE, key);
+          localStorage.removeItem(key);
+        });
+      }
+      window.clearSupabaseReadCache?.();
+    }
+  };
+
   window.supabaseClient?.auth?.onAuthStateChange((event) => {
-    if (event === "SIGNED_OUT") clearAll();
+    if (event === "SIGNED_OUT") {
+      clearAll();
+      window.__librarianRealtimeCacheSyncStarted = false;
+      window.__librarianRealtimeCacheSyncStarting = false;
+      if (window.__librarianRealtimeCacheChannel) {
+        window.supabaseClient?.removeChannel(window.__librarianRealtimeCacheChannel);
+        window.__librarianRealtimeCacheChannel = null;
+      }
+    }
+    if (event === "SIGNED_IN") window.initializeLibrarianRealtimeCacheSync?.();
   });
 })();
 
@@ -725,6 +810,8 @@ window.forceLogout = async function () {
       "active",
       window.location.pathname.split("/").pop() === "notifications.html",
     );
+
+    window.initializeLibrarianRealtimeCacheSync?.();
 
     if (!window.__librarianNotificationBadgeChannelStarted) {
       window.__librarianNotificationBadgeChannelStarted = true;
