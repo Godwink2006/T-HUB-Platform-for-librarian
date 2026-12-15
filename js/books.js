@@ -50,6 +50,14 @@ function readBooksCache() {
   }
 }
 
+function sortCatalogBooksByCreatedAt(books) {
+  return [...books].sort((first, second) => {
+    const firstCreatedAt = Date.parse(first.created_at || "") || 0;
+    const secondCreatedAt = Date.parse(second.created_at || "") || 0;
+    return secondCreatedAt - firstCreatedAt || String(second.id).localeCompare(String(first.id));
+  });
+}
+
 async function readBooksCacheAsync() {
   const syncVal = readBooksCache();
   if (syncVal) return syncVal;
@@ -137,7 +145,7 @@ function restoreCachedBooksPage() {
       return false;
     }
 
-    allCatalogBooks = cachedCatalog.books;
+    allCatalogBooks = sortCatalogBooksByCreatedAt(cachedCatalog.books);
     booksOffset = allCatalogBooks.length;
     booksHasMore = cachedCatalog.hasMore === true;
     booksCacheRestored = true;
@@ -196,7 +204,7 @@ async function restoreCachedBooksPageAsync() {
       return false;
     }
 
-    allCatalogBooks = cachedCatalog.books;
+    allCatalogBooks = sortCatalogBooksByCreatedAt(cachedCatalog.books);
     booksOffset = allCatalogBooks.length;
     booksHasMore = cachedCatalog.hasMore === true;
     booksCacheRestored = true;
@@ -431,8 +439,8 @@ async function loadBookCatalog(options = {}) {
     }
 
     query = query
-      .order("title", { ascending: true })
-      .order("id", { ascending: true })
+      .order("created_at", { ascending: false, nullsFirst: false })
+      .order("id", { ascending: false })
       .range(queryOffset, queryOffset + BOOKS_PAGE_SIZE);
 
     const { data: page, error } = await query;
@@ -565,6 +573,59 @@ function renderBookCards(booksToRender) {
   });
 }
 
+function subscribeToBooksCatalogRealtime() {
+  const client = window.supabaseClient;
+  const schoolId = booksSchoolId;
+  const userId = booksUserId;
+  if (!client || !schoolId || !userId) return;
+
+  let active = true;
+  let refreshTimer = null;
+  let refreshQueued = false;
+  const refreshCatalog = async () => {
+    if (!active) return;
+    if (booksLoading || booksAccessLoading) {
+      refreshQueued = true;
+      refreshTimer = setTimeout(refreshCatalog, 300);
+      return;
+    }
+    refreshQueued = false;
+    window.clearSupabaseReadCache?.();
+    await loadBookCatalog({ preserveCurrent: true });
+    if (refreshQueued && active) refreshCatalog();
+  };
+  const scheduleRefresh = () => {
+    clearTimeout(refreshTimer);
+    refreshTimer = setTimeout(refreshCatalog, 300);
+  };
+
+  const channel = client
+    .channel(`librarian-books-catalog:${schoolId}:${userId}`)
+    .on("postgres_changes", {
+      event: "*",
+      schema: "public",
+      table: "books",
+      filter: `school_id=eq.${schoolId}`,
+    }, scheduleRefresh)
+    .on("postgres_changes", {
+      event: "*",
+      schema: "public",
+      table: "book_borrowings",
+      filter: `school_id=eq.${schoolId}`,
+    }, scheduleRefresh)
+    .subscribe((status, error) => {
+      if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+        console.warn("Books catalog realtime subscription is unavailable:", error || status);
+      }
+    });
+
+  document.addEventListener("spa:before-navigate", () => {
+    active = false;
+    clearTimeout(refreshTimer);
+    client.removeChannel(channel);
+  }, { once: true });
+}
+
 const catalogSearchInput = document.getElementById("catalogSearchInput");
 if (catalogSearchInput) {
   catalogSearchInput.addEventListener("input", (e) => {
@@ -603,7 +664,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
   restoreCachedBooksPage();
   restoreCachedBooksPageAsync().finally(() => {
-    initializeBooksPage();
+    initializeBooksPage().finally(() => {
+      subscribeToBooksCatalogRealtime();
+    });
   });
 });
 

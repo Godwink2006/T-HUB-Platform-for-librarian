@@ -55,6 +55,29 @@ tbody tr:hover {
   display: none !important;
 }
 
+.sidebar-notification-badge,
+.notification-unread-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  margin-left: auto;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: #dc2626;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.sidebar-notification-badge[hidden],
+.notification-unread-badge[hidden] {
+  display: none !important;
+}
+
 /* Keep the shared school mark sized while route-specific stylesheets switch. */
 .sidebar .logo img {
   width: 55px;

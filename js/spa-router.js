@@ -382,7 +382,7 @@
       const label = labelOf(item);
       const targetItem =
         targetItems.find((candidate) => labelOf(candidate) === label) ||
-        targetItems[index];
+        (item.dataset.librarianNotifications === "true" ? null : targetItems[index]);
       const targetLink = targetItem?.querySelector("a[href]");
 
       if (link && targetLink) {
@@ -424,6 +424,7 @@
         return;
       }
       const targetStyles = await loadRouteStyles(targetDoc);
+      document.dispatchEvent(new Event("spa:before-navigate"));
       pauseScope(activeScope);
       const isDark =
         document.body.classList.contains("app-dark") ||
@@ -438,12 +439,14 @@
       pageSwapped = true;
       window.applySavedAppTheme?.();
       window.ensureLibrarianSidebarControls?.();
+      window.ensureLibrarianNotificationNavItem?.();
       window.ensureLibrarianRefreshButton?.();
       document.title = targetDoc.title;
       updateActiveLink(targetURL, targetDoc);
       if (push) history.pushState({ spa: true, url: targetURL }, document.title, targetURL);
       await runPageScripts(targetDoc, activeScope);
       window.ensureLibrarianSidebarControls?.();
+      window.ensureLibrarianNotificationNavItem?.();
       window.ensureLibrarianRefreshButton?.();
       window.scrollTo(0, 0);
       closeSidebar();

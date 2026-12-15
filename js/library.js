@@ -2261,8 +2261,62 @@ function initLibraryPage() {
     .then((hasCachedInventory) => {
       const tasks = [loadLibraryDeletePermission()];
       if (!hasCachedInventory) tasks.push(loadBooksTable());
-      return Promise.all(tasks);
+      return Promise.all(tasks).then(() => subscribeToLibraryInventoryRealtime());
     });
+}
+
+async function subscribeToLibraryInventoryRealtime() {
+  const client = window.supabaseClient;
+  const authContext = await window.getAuthContext?.();
+  const schoolId = authContext?.profile?.school_id;
+  const userId = authContext?.user?.id;
+  if (!client || !schoolId || !userId) return;
+
+  let active = true;
+  let refreshTimer = null;
+  let refreshPending = false;
+  const refreshInventory = async () => {
+    if (!active) return;
+    if (libraryBooksLoading) {
+      refreshPending = true;
+      refreshTimer = setTimeout(refreshInventory, 300);
+      return;
+    }
+    refreshPending = false;
+    window.clearSupabaseReadCache?.();
+    await loadBooksTable();
+    if (refreshPending && active) refreshInventory();
+  };
+  const scheduleRefresh = () => {
+    clearTimeout(refreshTimer);
+    refreshTimer = setTimeout(refreshInventory, 300);
+  };
+
+  const channel = client
+    .channel(`librarian-library-inventory:${schoolId}:${userId}`)
+    .on("postgres_changes", {
+      event: "*",
+      schema: "public",
+      table: "books",
+      filter: `school_id=eq.${schoolId}`,
+    }, scheduleRefresh)
+    .on("postgres_changes", {
+      event: "*",
+      schema: "public",
+      table: "book_borrowings",
+      filter: `school_id=eq.${schoolId}`,
+    }, scheduleRefresh)
+    .subscribe((status, error) => {
+      if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+        console.warn("Library inventory realtime subscription is unavailable:", error || status);
+      }
+    });
+
+  document.addEventListener("spa:before-navigate", () => {
+    active = false;
+    clearTimeout(refreshTimer);
+    client.removeChannel(channel);
+  }, { once: true });
 }
 
 if (document.readyState === "loading") {

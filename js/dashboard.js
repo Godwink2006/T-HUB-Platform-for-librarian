@@ -102,6 +102,121 @@ async function restoreCachedDashboard() {
   return false;
 }
 
+async function refreshDashboardSnapshot(authContext) {
+  if (!authContext?.user?.id || !authContext?.profile?.school_id) return;
+  window.clearSupabaseReadCache?.();
+
+  const [userCountResult, metricsResult, announcementsResult, librarianResult] =
+    await Promise.allSettled([
+      loadLibraryUserCount(authContext.profile.school_id),
+      loadLibraryMetrics(authContext.profile.school_id),
+      loadLibraryAnnouncements(authContext.profile.school_id, authContext.profile.role),
+      loadDashboardLibrarianPhoto(authContext.user.id, authContext.profile),
+    ]);
+
+  const cached = window.libraryPageCache?.readLast(DASHBOARD_CACHE_PAGE)?.data || {};
+  const snapshot = {
+    ...cached,
+    role: authContext.profile.role || "librarian",
+    schoolId: authContext.profile.school_id,
+  };
+
+  if (userCountResult.status === "fulfilled" && userCountResult.value) {
+    snapshot.userCount = userCountResult.value.userCount;
+    snapshot.userSubtext = userCountResult.value.userSubtext;
+  } else {
+    console.warn("Realtime dashboard refresh could not update the user count:", userCountResult.reason);
+  }
+  if (metricsResult.status === "fulfilled" && metricsResult.value) {
+    snapshot.metrics = metricsResult.value;
+  }
+  if (announcementsResult.status === "fulfilled") {
+    snapshot.announcements = announcementsResult.value || [];
+  } else {
+    console.warn("Realtime dashboard refresh could not update announcements:", announcementsResult.reason);
+  }
+  if (librarianResult.status === "fulfilled" && librarianResult.value) {
+    snapshot.librarian = librarianResult.value;
+  }
+
+  renderDashboardData(snapshot);
+  window.libraryPageCache?.write(DASHBOARD_CACHE_PAGE, authContext.user.id, snapshot);
+}
+
+function subscribeToDashboardChanges(authContext) {
+  const client = window.supabaseClient;
+  const schoolId = authContext?.profile?.school_id;
+  if (!client || !schoolId) return;
+
+  let refreshTimer = null;
+  let refreshInProgress = false;
+  let refreshQueued = false;
+  let active = true;
+
+  const refresh = async () => {
+    if (!active) return;
+    if (refreshInProgress) {
+      refreshQueued = true;
+      return;
+    }
+    refreshInProgress = true;
+    try {
+      await refreshDashboardSnapshot(authContext);
+    } catch (error) {
+      console.warn("Could not refresh the dashboard after a realtime update:", error);
+    } finally {
+      refreshInProgress = false;
+      if (refreshQueued && active) {
+        refreshQueued = false;
+        refresh();
+      }
+    }
+  };
+
+  const scheduleRefresh = () => {
+    clearTimeout(refreshTimer);
+    refreshTimer = setTimeout(refresh, 300);
+  };
+
+  const channel = client
+    .channel(`librarian-dashboard:${schoolId}:${authContext.user.id}`)
+    .on("postgres_changes", {
+      event: "*",
+      schema: "public",
+      table: "profiles",
+      filter: `school_id=eq.${schoolId}`,
+    }, scheduleRefresh)
+    .on("postgres_changes", {
+      event: "*",
+      schema: "public",
+      table: "books",
+      filter: `school_id=eq.${schoolId}`,
+    }, scheduleRefresh)
+    .on("postgres_changes", {
+      event: "*",
+      schema: "public",
+      table: "book_borrowings",
+      filter: `school_id=eq.${schoolId}`,
+    }, scheduleRefresh)
+    .on("postgres_changes", {
+      event: "*",
+      schema: "public",
+      table: "announcements",
+      filter: `school_id=eq.${schoolId}`,
+    }, scheduleRefresh)
+    .subscribe((status, error) => {
+      if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+        console.warn("Dashboard realtime subscription is unavailable:", error || status);
+      }
+    });
+
+  document.addEventListener("spa:before-navigate", () => {
+    active = false;
+    clearTimeout(refreshTimer);
+    client.removeChannel(channel);
+  }, { once: true });
+}
+
 async function loadLibraryUserCount(schoolId) {
   const count = document.getElementById("libraryUsersCount");
   const subtext = document.getElementById("libraryUsersSubtext");
@@ -222,9 +337,8 @@ async function loadDashboardLibrarianPhoto(userId, profile = null) {
 }
 
 document.addEventListener("DOMContentLoaded", async () => {
-  // Keep the restored dashboard in place on page entry. Fresh data is loaded
-  // only after the librarian uses the page Refresh control.
-  if (await restoreCachedDashboard()) return;
+  // Paint saved data immediately, then keep it current through realtime events.
+  const hasCachedDashboard = await restoreCachedDashboard();
 
   const announcementContainer = document.getElementById("announcementPreviewContainer");
   const count = document.getElementById("libraryUsersCount");
@@ -237,6 +351,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     ]);
     const schoolId = authContext?.profile?.school_id;
     if (!schoolId) throw new Error("Your account is not linked to a school.");
+
+    subscribeToDashboardChanges(authContext);
+    if (hasCachedDashboard) return;
 
     const librarianPromise = loadDashboardLibrarianPhoto(authContext.user?.id, authContext.profile).catch((error) => {
       console.error("Could not load the librarian profile photo:", error);

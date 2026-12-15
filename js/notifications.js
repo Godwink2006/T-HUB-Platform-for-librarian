@@ -58,6 +58,16 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   function renderNotifications() {
+    const unreadCount = notificationsData.filter((notification) => !notification.is_read).length;
+    document.querySelectorAll("[data-notification-badge]").forEach((badge) => {
+      badge.textContent = unreadCount > 99 ? "99+" : String(unreadCount);
+      badge.hidden = unreadCount === 0;
+    });
+    document.querySelectorAll("[data-notification-unread-count]").forEach((badge) => {
+      badge.textContent = unreadCount === 1 ? "1 unread" : `${unreadCount} unread`;
+      badge.hidden = unreadCount === 0;
+    });
+
     let filtered = notificationsData;
 
     if (currentFilter === "unread") {
@@ -203,6 +213,42 @@ document.addEventListener("DOMContentLoaded", async () => {
       renderNotifications();
     });
   });
+
+  const realtimeChannel = window.supabaseClient
+    .channel(`librarian-notifications:${userId}`)
+    .on("postgres_changes", {
+      event: "*",
+      schema: "public",
+      table: "notifications",
+      filter: `user_id=eq.${userId}`,
+    }, (payload) => {
+      const changedNotification = payload.new;
+      const changedId = changedNotification?.id || payload.old?.id;
+
+      if (payload.eventType === "DELETE") {
+        notificationsData = notificationsData.filter((item) => String(item.id) !== String(changedId));
+      } else if (changedNotification?.user_id === userId) {
+        const existingIndex = notificationsData.findIndex(
+          (item) => String(item.id) === String(changedNotification.id),
+        );
+        if (existingIndex >= 0) notificationsData[existingIndex] = changedNotification;
+        else notificationsData.push(changedNotification);
+      }
+
+      notificationsData.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+      saveNotificationsCache();
+      renderNotifications();
+      window.refreshLibrarianNotificationBadge?.();
+    })
+    .subscribe((status, error) => {
+      if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+        console.warn("Notification message realtime subscription is unavailable:", error || status);
+      }
+    });
+
+  document.addEventListener("spa:before-navigate", () => {
+    window.supabaseClient.removeChannel(realtimeChannel);
+  }, { once: true });
 
   if (!notificationsCacheRestored) fetchNotifications();
 });

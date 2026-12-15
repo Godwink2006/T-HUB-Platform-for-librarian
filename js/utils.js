@@ -682,6 +682,107 @@ window.forceLogout = async function () {
     window.ensureLibrarianRefreshButton();
   }
 })();
+
+// Keep an unread notification badge available in the shared librarian sidebar.
+(function initLibrarianNotificationBadge() {
+  window.ensureLibrarianNotificationNavItem = function () {
+    const librarianPages = new Set([
+      "dashboard.html",
+      "books.html",
+      "library.html",
+      "library-reports.html",
+      "settings.html",
+      "my-profile.html",
+      "school-information.html",
+      "notifications.html",
+    ]);
+    if (!librarianPages.has(window.location.pathname.split("/").pop())) return;
+
+    const menu = document.querySelector(".sidebar .menu");
+    if (!menu) return;
+
+    let item = menu.querySelector('a[href$="notifications.html"]')?.closest("li");
+    if (!item) {
+      item = document.createElement("li");
+      item.dataset.librarianNotifications = "true";
+      item.innerHTML = `
+        <a href="notifications.html">
+          <i class="fa-solid fa-bell" aria-hidden="true"></i>
+          <span>Notifications</span>
+          <span class="sidebar-notification-badge" data-notification-badge hidden></span>
+        </a>
+      `;
+      const settingsLink = menu.querySelector('a[href$="settings.html"]')?.closest("li");
+      menu.insertBefore(item, settingsLink || null);
+    } else if (!item.querySelector("[data-notification-badge]")) {
+      const badge = document.createElement("span");
+      badge.className = "sidebar-notification-badge";
+      badge.dataset.notificationBadge = "";
+      badge.hidden = true;
+      item.querySelector("a")?.appendChild(badge);
+    }
+    item.classList.toggle(
+      "active",
+      window.location.pathname.split("/").pop() === "notifications.html",
+    );
+
+    if (!window.__librarianNotificationBadgeChannelStarted) {
+      window.__librarianNotificationBadgeChannelStarted = true;
+      initializeBadgeChannel();
+    }
+  };
+
+  async function initializeBadgeChannel() {
+    const client = window.supabaseClient;
+    const authContext = await window.getAuthContext?.();
+    const userId = authContext?.user?.id;
+    if (!client || !userId) {
+      window.__librarianNotificationBadgeChannelStarted = false;
+      return;
+    }
+
+    const refreshBadge = async () => {
+      const { count, error } = await client
+        .from("notifications")
+        .select("id", { count: "exact", head: true })
+        .eq("user_id", userId)
+        .eq("is_read", false);
+      if (error) throw error;
+
+      const unreadCount = Number(count) || 0;
+      document.querySelectorAll("[data-notification-badge]").forEach((badge) => {
+        badge.textContent = unreadCount > 99 ? "99+" : String(unreadCount);
+        badge.hidden = unreadCount === 0;
+      });
+      document.querySelectorAll("[data-notification-unread-count]").forEach((badge) => {
+        badge.textContent = unreadCount === 1 ? "1 unread" : `${unreadCount} unread`;
+        badge.hidden = unreadCount === 0;
+      });
+    };
+
+    window.refreshLibrarianNotificationBadge = () =>
+      refreshBadge().catch((error) => console.warn("Could not refresh notification badge:", error));
+    await window.refreshLibrarianNotificationBadge();
+
+    client
+      .channel(`librarian-notification-badge:${userId}`)
+      .on("postgres_changes", {
+        event: "*",
+        schema: "public",
+        table: "notifications",
+        filter: `user_id=eq.${userId}`,
+      }, () => {
+        window.clearSupabaseReadCache?.();
+        window.refreshLibrarianNotificationBadge();
+      })
+      .subscribe((status, error) => {
+        if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+          console.warn("Notification badge realtime subscription is unavailable:", error || status);
+        }
+      });
+  }
+})();
+
 async function checkPageAccess() {
   if (isLoginPage() || !window.supabaseClient) return;
   const authCtx = await window.getAuthContext();
@@ -705,6 +806,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   window.ensureLibrarianSidebarControls?.();
+  window.ensureLibrarianNotificationNavItem?.();
 
   document.querySelectorAll(".menu a").forEach((link) => {
     link.addEventListener("click", (e) => {

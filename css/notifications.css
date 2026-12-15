@@ -149,3 +149,40 @@
     text-align: right;
   }
 }
+
+body.app-dark .notifications-card-list {
+  background: #18181b !important;
+  border-color: #333339 !important;
+}
+
+body.app-dark .notifications-card-list .notif-item {
+  background: #202024 !important;
+  border-color: #333339 !important;
+}
+
+body.app-dark .notifications-card-list .notif-item h4 {
+  color: #f4f4f5 !important;
+}
+
+body.app-dark .notifications-card-list .notif-item p {
+  color: #cbd5e1 !important;
+}
+
+body.app-dark .notifications-header .page-subtitle,
+body.app-dark .notifications-loading-state {
+  color: #a1a1aa !important;
+}
+
+body.app-dark .notif-tabs-container {
+  border-color: #333339 !important;
+}
+
+body.app-dark .notif-tab {
+  background: #27272a !important;
+  color: #cbd5e1 !important;
+}
+
+body.app-dark .notif-tab.active {
+  background: #1e3a8a !important;
+  color: #dbeafe !important;
+}
