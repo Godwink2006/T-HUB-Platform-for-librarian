@@ -106,9 +106,18 @@ window.formatSchoolMoney = function (amount, currencyCode) {
   return `${currencyLabel} ${formattedAmount}`;
 };
 
-function renderNavigation() {
+function renderNavigation(role) {
   document.querySelectorAll(".admin-librarian-only").forEach((el) => {
     el.style.setProperty("display", "list-item", "important");
+  });
+
+  if (String(role || "").toLowerCase() !== "librarian") return;
+  document.querySelectorAll(".sidebar .menu").forEach((menu) => {
+    if (menu.querySelector('a[href$="parent-messages.html"]')) return;
+    const item = document.createElement("li");
+    item.innerHTML = '<a href="/html/parent-messages.html" data-spa="false"><i class="fa-solid fa-envelope"></i><span>Parent Messages</span></a>';
+    const notifications = menu.querySelector('a[href$="notifications.html"]')?.closest("li");
+    menu.insertBefore(item, notifications || null);
   });
 }
 

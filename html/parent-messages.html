@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Library Messages | T-HUB</title>
+  <link rel="stylesheet" href="/css/settings.css" />
+  <link rel="stylesheet" href="/css/app-theme.css" />
+  <link rel="stylesheet" href="/css/app-visuals.css" />
+  <link rel="stylesheet" href="/css/parent-messages.css" />
+  <link rel="stylesheet" href="/css/utils.css" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css" />
+
+</head>
+<body>
+  <div class="academics-container">
+    <button class="menu-toggle" id="menuToggle" aria-label="Toggle Navigation" type="button"><i class="fa-solid fa-bars"></i></button>
+    <div class="sidebar-overlay" id="sidebarOverlay"></div>
+    <aside class="sidebar">
+      <div class="logo"><img id="appHeaderLogo" src="https://api.dicebear.com/7.x/initials/svg?seed=Library" alt="T-HUB" /><h2>T-HUB</h2></div>
+            <ul class="menu">
+        <li><a href="/html/dashboard.html" data-spa="false"><i class="fa-solid fa-house"></i><span>Dashboard</span></a></li>
+        <li><a href="/html/books.html" data-spa="false"><i class="fa-solid fa-book-open"></i><span>Books</span></a></li>
+        <li><a href="/html/library.html" data-spa="false"><i class="fa-solid fa-arrow-right-arrow-left"></i><span>Inventory &amp; Circulation</span></a></li>
+        <li><a href="/html/library-reports.html" data-spa="false"><i class="fa-solid fa-chart-line"></i><span>Library Reports</span></a></li>
+        <li class="active"><a href="/html/parent-messages.html" data-spa="false" aria-current="page"><i class="fa-solid fa-envelope"></i><span>Parent Messages</span></a></li>
+        <li><a href="/html/notifications.html" data-spa="false"><i class="fa-solid fa-bell"></i><span>Notifications</span></a></li>
+        <li><a href="/html/settings.html" data-spa="false"><i class="fa-solid fa-gear"></i><span>Settings</span></a></li>
+      </ul>
+    </aside>
+    <main class="settings-main-content main-content parent-messages-page">
+      <header class="pm-header">
+        <div><h1>Parent Messages</h1><p>Messages about library matters assigned to the librarian appear here.</p></div>
+        <div class="pm-filters">
+          <label class="pm-filter" for="messageStatusFilter"><span>Status</span>
+            <select id="messageStatusFilter" aria-label="Filter by message status">
+              <option value="open">Open messages</option><option value="resolved">Resolved</option><option value="all">All messages</option>
+            </select>
+          </label>
+        </div>
+      </header>
+      <p id="parentMessagesNotice" class="pm-notice" role="status" aria-live="polite"></p>
+      <section id="parentMessagesList" class="pm-list" aria-live="polite" aria-busy="true">
+        <p class="pm-empty">Loading assigned messages…</p>
+      </section>
+    </main>
+  </div>
+  <dialog id="pmAttachmentPreview" class="pm-preview-dialog" aria-label="Attachment preview">
+    <button id="pmAttachmentPreviewClose" class="pm-preview-close" type="button" aria-label="Close preview"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+    <img id="pmAttachmentPreviewImage" alt="Parent message attachment preview" />
+    <p id="pmAttachmentPreviewCaption"></p>
+  </dialog>  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.1"></script>
+
+  <script src="/js/db.js"></script>
+  <script src="/js/supabase.js"></script>
+  <script src="/js/spa-router.js"></script>
+  <script src="/js/utils.js"></script>
+  <script src="/js/parent-messages.js"></script>
+  <script src="/js/app-icons.js"></script>
+</body>
+</html>
