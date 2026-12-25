@@ -384,7 +384,7 @@ async function replyToParentMessage(event, messageId, button) {
     showStaffMessageNotice("Reply sent to the parent.");
     await fetchStaffParentMessages();
   } catch (error) {
-    showStaffMessageNotice(error.message || "Could not send this reply.", true);
+    showStaffMessageNotice(getStaffParentMessageError(error, "reply"), true);
     button.disabled = false;
     button.textContent = "Send reply";
   }
@@ -401,10 +401,24 @@ async function resolveParentMessage(messageId, button) {
     showStaffMessageNotice("Message marked resolved.");
     await fetchStaffParentMessages();
   } catch (error) {
-    showStaffMessageNotice(error.message || "Could not resolve this message.", true);
+    showStaffMessageNotice(getStaffParentMessageError(error, "resolve"), true);
     button.disabled = false;
     button.textContent = "Mark resolved";
   }
+}
+
+function getStaffParentMessageError(error, action) {
+  const rawMessage = String(error?.message || "").trim();
+  const normalizedMessage = rawMessage.toLowerCase();
+
+  if (normalizedMessage.includes("replies are unavailable because this school is not active")) {
+    return "You can’t reply because this school is inactive. Contact your school administrator.";
+  }
+  if (normalizedMessage.includes("messages cannot be resolved because this school is not active")) {
+    return "You can’t resolve this message because this school is inactive. Contact your school administrator.";
+  }
+
+  return rawMessage || (action === "reply" ? "Could not send this reply." : "Could not resolve this message.");
 }
 
 function formatParentMessageTopic(topic) {
